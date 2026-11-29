@@ -31,3 +31,4 @@ Where a repo decision (ADR) departs from a standard, the ADR wins.
 A rule is added when a review finds something no tool can check, with a link to what prompted it.
 
 - Environment variables the packages read start with `BOOKAMATE_`, so they are clearly this project's and can't clash with variables of other tools. Prompted by [#3](https://github.com/danielwagn3r/bookamate/pull/3).
+- The minimum Python is the oldest release still receiving bugfixes. When that release moves to security-only fixes, raise the minimum in every `pyproject.toml` (`requires-python`), in the root `pyproject.toml`'s pyright `pythonVersion`, ruff `target-version` and Sonar `python.version`, and in the CI matrix in `.github/workflows/ci.yml`; then run `uv lock`. Prompted by [#6](https://github.com/danielwagn3r/bookamate/issues/6).
