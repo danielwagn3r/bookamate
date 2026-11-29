@@ -1,0 +1,33 @@
+[project]
+name = "bookamate-mcp"
+version = "0.1.0.dev0"
+description = "Unofficial local MCP server for the bookamat API, built on bookamate"
+readme = "README.md"
+license = "Apache-2.0"
+authors = [{ name = "Daniel Wagner" }]
+requires-python = ">=3.14"
+dependencies = ["bookamate", "mcp>=2.3,<3"]
+classifiers = [
+    "Development Status :: 2 - Pre-Alpha",
+    "Programming Language :: Python :: 3",
+]
+
+[project.scripts]
+bookamate-mcp = "bookamate_mcp.server:main"
+
+[project.urls]
+Repository = "https://github.com/danielwagn3r/bookamate"
+
+[build-system]
+requires = ["uv_build>=0.12.21,<0.13.0"]
+build-backend = "uv_build"
+
+[tool.ruff]
+extend = "../../pyproject.toml"
+
+[tool.ruff.lint.flake8-tidy-imports.banned-api]
+"bookamate_mock".msg = "Only tests may use bookamate_mock, through its pytest fixtures (ADR 0002)."
+"httpx".msg = "bookamate-mcp reaches bookamat only through bookamate's client (AGENTS.md)."
+
+[tool.ruff.lint.per-file-ignores]
+"tests/**" = ["TID251"]

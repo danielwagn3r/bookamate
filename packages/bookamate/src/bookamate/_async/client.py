@@ -1,0 +1,109 @@
+"""The bookamat client.
+
+``_async/client.py`` is the source; ``_sync/client.py`` is generated from it by
+``scripts/generate_sync.py``. Keep to constructs unasync can rewrite, and keep
+docstrings true for both variants: unasync leaves strings alone.
+"""
+
+import os
+from types import TracebackType
+from typing import Self
+
+import httpx
+
+from bookamate import _web
+from bookamate._config import (
+    DEFAULT_BASE_URL,
+    ENV_ACCOUNT,
+    ENV_API_KEY,
+    ENV_BASE_URL,
+    ENV_USERNAME,
+)
+
+
+class AsyncClient:
+    """Talks to bookamat over HTTP with a user's username and personal API key.
+
+    Use it as a context manager, or close it when done.
+    """
+
+    def __init__(
+        self,
+        *,
+        username: str,
+        api_key: str,
+        base_url: str = DEFAULT_BASE_URL,
+        account: str | None = None,
+        http_client: httpx.AsyncClient | None = None,
+    ) -> None:
+        """Create a client.
+
+        Args:
+            username: The bookamat username.
+            api_key: The user's personal API key, found under "Mein Account".
+            base_url: The API root, before the country and year segments. Point it
+                at ``bookamate-mock`` in tests and manual trials.
+            account: The account's subdomain in the web UI, ``<account>`` in
+                ``https://<account>.bookamat.com/``. The API doesn't expose it;
+                it is needed only for ``web_url()``.
+            http_client: An httpx client to send requests with, for custom
+                transports or timeouts. Its base URL and auth are replaced.
+        """
+        if not username or not api_key:
+            raise ValueError("username and api_key must not be empty")
+        self.base_url = base_url
+        self.account = None if account is None else _web.normalize_account(account)
+        self._http = http_client or httpx.AsyncClient()
+        self._http.base_url = httpx.URL(base_url)
+        self._http.headers["Authorization"] = f"ApiKey {username}:{api_key}"
+
+    @classmethod
+    def from_env(cls) -> Self:
+        """Create a client from the ``BOOKAMATE_*`` environment variables.
+
+        Reads ``BOOKAMATE_USERNAME``, ``BOOKAMATE_API_KEY`` and, if set,
+        ``BOOKAMATE_BASE_URL`` and ``BOOKAMATE_ACCOUNT`` from the process
+        environment; never a ``.env`` file.
+        """
+        try:
+            username = os.environ[ENV_USERNAME]
+            api_key = os.environ[ENV_API_KEY]
+        except KeyError as missing:
+            raise RuntimeError(f"environment variable {missing.args[0]} is not set") from None
+        base_url = os.environ.get(ENV_BASE_URL) or DEFAULT_BASE_URL
+        account = os.environ.get(ENV_ACCOUNT) or None
+        return cls(username=username, api_key=api_key, base_url=base_url, account=account)
+
+    def web_url(self, country: str, year: int, path: str = "dashboard/") -> str:
+        """Build a link into the bookamat web UI, e.g. to show the user a page.
+
+        Args:
+            country: The two-letter country code, as in API URLs (e.g. ``"at"``).
+            year: The year of the annual package.
+            path: The page within that year, relative (e.g. ``"dashboard/"``).
+
+        Raises:
+            RuntimeError: If the client has no ``account``.
+        """
+        if self.account is None:
+            raise RuntimeError(f"no account set; pass account= or set {ENV_ACCOUNT}")
+        return _web.web_url(self.account, country, year, path)
+
+    def __repr__(self) -> str:
+        # Never include the API key (CWE-532).
+        return f"{type(self).__name__}(base_url={self.base_url!r})"
+
+    async def aclose(self) -> None:
+        """Close the underlying HTTP connections."""
+        await self._http.aclose()
+
+    async def __aenter__(self) -> Self:
+        return self
+
+    async def __aexit__(
+        self,
+        exc_type: type[BaseException] | None,
+        exc: BaseException | None,
+        tb: TracebackType | None,
+    ) -> None:
+        await self.aclose()

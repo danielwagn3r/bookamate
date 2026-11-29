@@ -1,0 +1,44 @@
+# Run all hooks: uv run pre-commit run --all-files
+# Install the git hook once: uv run pre-commit install
+repos:
+  - repo: https://github.com/DavidAnson/markdownlint-cli2
+    rev: v0.24.2
+    hooks:
+      - id: markdownlint-cli2
+
+  - repo: https://github.com/gitleaks/gitleaks
+    rev: v8.30.0
+    hooks:
+      - id: gitleaks
+
+  # Tools from the workspace's locked dev environment, so local and CI versions match uv.lock.
+  - repo: local
+    hooks:
+      - id: ruff-check
+        name: ruff check
+        entry: uv run ruff check --fix
+        language: system
+        types_or: [python, pyi]
+      - id: ruff-format
+        name: ruff format
+        entry: uv run ruff format
+        language: system
+        types_or: [python, pyi]
+      - id: sync-client
+        name: sync client is generated from _async/
+        entry: uv run python scripts/generate_sync.py --check
+        language: system
+        pass_filenames: false
+        files: ^(packages/bookamate/src/bookamate/_(a)?sync/|scripts/generate_sync\.py$)
+      - id: pyright
+        name: pyright
+        entry: uv run pyright
+        language: system
+        pass_filenames: false
+        types_or: [python, pyi]
+      - id: uv-lock
+        name: uv.lock is up to date
+        entry: uv lock --check
+        language: system
+        pass_filenames: false
+        files: (^|/)(pyproject\.toml|uv\.lock)$

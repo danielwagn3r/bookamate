@@ -11,7 +11,7 @@ Run from the repo root.
 - Setup: `uv sync --all-packages`
 - Tests: `uv run pytest` (one package: `uv run pytest packages/bookamate`)
 - Lint and types: `uv run ruff check --fix && uv run ruff format && uv run pyright`
-- Regenerate the sync client: `uv run python scripts/unasync.py`
+- Regenerate the sync client: `uv run python scripts/generate_sync.py`
 - All hooks: `uv run pre-commit run --all-files`
 
 ## Architecture boundaries
