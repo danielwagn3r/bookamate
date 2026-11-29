@@ -1,11 +1,13 @@
 """Generate the sync client in ``bookamate/_sync/`` from the async core in ``_async/``.
 
 Run ``uv run python scripts/generate_sync.py`` after changing ``_async/``. With ``--check``
-it regenerates into a temporary directory and fails if the committed files differ.
+it regenerates into a temporary directory and fails if the committed files differ, or if
+``_sync/`` still uses async wording that unasync left in strings and comments.
 """
 
 import argparse
 import filecmp
+import re
 import subprocess
 import sys
 import tempfile
@@ -13,7 +15,8 @@ from pathlib import Path
 
 import unasync  # pyright: ignore[reportMissingTypeStubs]  # ships no types
 
-PACKAGE = Path(__file__).resolve().parent.parent / "packages/bookamate/src/bookamate"
+ROOT = Path(__file__).resolve().parent.parent
+PACKAGE = ROOT / "packages/bookamate/src/bookamate"
 SOURCE = PACKAGE / "_async"
 TARGET = PACKAGE / "_sync"
 
@@ -24,6 +27,11 @@ REPLACEMENTS = {
     "AsyncClient": "Client",
     "aclose": "close",
 }
+
+# unasync rewrites code tokens only, so these can survive in docstrings and comments.
+# Whole words only: the header's "_async/" doesn't match, because "_" is a word character.
+# Keep in step with REPLACEMENTS: every async name added there belongs here too.
+ASYNC_WORDING = re.compile(r"\b(async|await|aclose|AsyncClient|__aenter__|__aexit__)\b")
 
 
 def generate(target: Path) -> None:
@@ -59,7 +67,7 @@ def generate(target: Path) -> None:
 
 
 def check() -> int:
-    """Return 1 and list the files if ``_sync/`` differs from a fresh generation."""
+    """Return 1 if ``_sync/`` differs from a fresh generation or still uses async wording."""
     with tempfile.TemporaryDirectory(dir=PACKAGE) as tmp:
         fresh = Path(tmp)
         generate(fresh)
@@ -73,12 +81,34 @@ def check() -> int:
                 print(f"  {name}", file=sys.stderr)
             print("Run: uv run python scripts/generate_sync.py", file=sys.stderr)
             return 1
+    return check_wording()
+
+
+def check_wording() -> int:
+    """Return 1 and list each line where ``_sync/`` still uses async wording."""
+    hits = [
+        f"  {path.relative_to(ROOT)}:{number}: {match.group()}"
+        for path in sorted(TARGET.glob("*.py"))
+        for number, line in enumerate(path.read_text().splitlines(), start=1)
+        for match in ASYNC_WORDING.finditer(line)
+    ]
+    if hits:
+        print("bookamate/_sync/ still uses async wording:", file=sys.stderr)
+        print("\n".join(hits), file=sys.stderr)
+        print(
+            "Reword the docstring or comment in _async/ so it is true for both clients,"
+            " then run: uv run python scripts/generate_sync.py",
+            file=sys.stderr,
+        )
+        return 1
     return 0
 
 
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--check", action="store_true", help="fail if _sync/ is out of date")
+    parser.add_argument(
+        "--check", action="store_true", help="fail if _sync/ is out of date or uses async wording"
+    )
     if parser.parse_args().check:
         return check()
     generate(TARGET)
