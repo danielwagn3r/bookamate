@@ -16,7 +16,10 @@ from pathlib import Path
 DEFAULT_BASE_URL = "https://www.bookamat.com/dokumentation/api/v1/"
 TARGET = Path(__file__).resolve().parent.parent / "docs/bookamat-api/upstream"
 SKIP = {"genindex", "search", "index"}  # Sphinx's own pages, and the index itself
-USER_AGENT = "docs-mirror"
+USER_AGENT = (
+    "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) "
+    "Chrome/142.0.0.0 Safari/537.36 docs-mirror/1.0"
+)
 
 
 def fetch(url: str) -> bytes:
