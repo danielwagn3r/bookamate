@@ -30,6 +30,7 @@ REPLACEMENTS = {
 
 # unasync rewrites code tokens only, so these can survive in docstrings and comments.
 # Whole words only: the header's "_async/" doesn't match, because "_" is a word character.
+# Keep in step with REPLACEMENTS: every async name added there belongs here too.
 ASYNC_WORDING = re.compile(r"\b(async|await|aclose|AsyncClient|__aenter__|__aexit__)\b")
 
 
@@ -66,7 +67,7 @@ def generate(target: Path) -> None:
 
 
 def check() -> int:
-    """Return 1 and list the files if ``_sync/`` differs from a fresh generation."""
+    """Return 1 if ``_sync/`` differs from a fresh generation or still uses async wording."""
     with tempfile.TemporaryDirectory(dir=PACKAGE) as tmp:
         fresh = Path(tmp)
         generate(fresh)
@@ -105,7 +106,9 @@ def check_wording() -> int:
 
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--check", action="store_true", help="fail if _sync/ is out of date")
+    parser.add_argument(
+        "--check", action="store_true", help="fail if _sync/ is out of date or uses async wording"
+    )
     if parser.parse_args().check:
         return check()
     generate(TARGET)
