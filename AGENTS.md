@@ -1,6 +1,8 @@
 # bookamate — agent guide
 
-Python client (`bookamate`) and local MCP server (`bookamate-mcp`) for the bookamat API, in one uv workspace. User-facing docs are in `README.md`; review standards in `docs/agents/coding-standards.md`.
+Python client (`bookamate`) and local MCP server (`bookamate-mcp`) for the bookamat API, in one uv workspace. User-facing docs are in `README.md`; review standards in `CODING_STANDARDS.md`.
+
+`bookamate-mcp` is the package name and command; `bookamate_mcp` is its import package. Use the underscore only where code imports it.
 
 ## Commands
 
@@ -28,7 +30,7 @@ Before building against an endpoint or changing the fake bookamat, read the reso
 
 ## Needs human approval
 
-- Any call against a real bookamat account. Tests use the fake; live tests run only against the test annual package, via CI secrets.
+- Any call against a real bookamat account. No test, CI job or other automation calls the live bookamat API; tests use the fake bookamat. Developers call it by hand, through `bookamate-mcp`, `bookamate`, or the REST Client `.http` files.
 - Committing recorded API responses. They must contain no real booking data.
 - Adding a runtime dependency.
 
@@ -36,7 +38,7 @@ Before building against an endpoint or changing the fake bookamat, read the reso
 
 - Hooks pass, and `uv run pytest` passes for every package the change touches.
 - If `_async/` changed: sync client regenerated and committed in the same commit.
-- If the change departs from its issue or from `docs/architecture.md`: an ADR in `docs/adr/` ("Departs from …"), linked from the PR.
+- If the change departs from its issue or an existing ADR: a new ADR in `docs/adr/` ("Departs from …"), linked from the PR.
 
 ## Branching: GitHub Flow
 
@@ -51,8 +53,16 @@ Before building against an endpoint or changing the fake bookamat, read the reso
 | `chore/` | Tooling, dependencies, CI, config |
 | `prototype/` | Throwaway prototypes; never merged |
 
-## Issues and domain
+## Agent skills
 
-- Issues live in GitHub Issues on `[owner]/bookamate`, via `gh`. Workflow: `docs/agents/issue-tracker.md`.
-- Triage labels: `needs-triage`, `needs-info`, `ready-for-agent`, `ready-for-human`, `wontfix`. Meaning: `docs/agents/triage-labels.md`.
-- Domain terms in `GLOSSARY.md`; decisions in `docs/adr/`. See `docs/agents/domain.md`.
+### Issue tracker
+
+GitHub Issues on `danielwagn3r/bookamate`, via the `gh` CLI. See `docs/agents/issue-tracker.md`.
+
+### Triage labels
+
+The five default labels: `needs-triage`, `needs-info`, `ready-for-agent`, `ready-for-human`, `wontfix`. See `docs/agents/triage-labels.md`.
+
+### Domain docs
+
+Single-context: one `GLOSSARY.md` and `docs/adr/` at the repo root. See `docs/agents/domain.md`.
