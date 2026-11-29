@@ -37,7 +37,11 @@ def main() -> int:
     parser.add_argument(
         "--base-url", default=DEFAULT_BASE_URL, help=f"docs root (default: {DEFAULT_BASE_URL})"
     )
-    base_url = parser.parse_args().base_url.rstrip("/") + "/"
+    parser.add_argument(
+        "--dry-run", action="store_true", help="download and report changes, write nothing"
+    )
+    args = parser.parse_args()
+    base_url = args.base_url.rstrip("/") + "/"
 
     try:
         names = page_names(fetch(base_url).decode())
@@ -54,13 +58,15 @@ def main() -> int:
     removed = sorted(old.keys() - new.keys())
     changed = sorted(name for name in new.keys() & old.keys() if new[name] != old[name])
 
-    TARGET.mkdir(parents=True, exist_ok=True)
-    for path in TARGET.iterdir():
-        path.unlink()
-    for name, content in new.items():
-        (TARGET / f"{name}.txt").write_bytes(content)
-
-    print(f"{len(new)} pages in {TARGET}")
+    if args.dry_run:
+        print(f"{len(new)} pages downloaded; dry run, {TARGET} unchanged")
+    else:
+        TARGET.mkdir(parents=True, exist_ok=True)
+        for path in TARGET.iterdir():
+            path.unlink()
+        for name, content in new.items():
+            (TARGET / f"{name}.txt").write_bytes(content)
+        print(f"{len(new)} pages in {TARGET}")
     for label, group in (("added", added), ("changed", changed), ("removed", removed)):
         if group:
             print(f"{label}: {', '.join(group)}")
