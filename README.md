@@ -30,6 +30,35 @@ CI runs these on every pull request and on every push to `main`. Tests run again
 
 The repo is public and must never contain credentials or data from a real bookamat account. [gitleaks](https://github.com/gitleaks/gitleaks) checks this in the pre-commit hook and again in CI, since a local hook can be skipped. GitHub push protection is enabled as a further check.
 
+### Credentials during development
+
+Credentials live in one `.env` file in the repo root, which is gitignored. It holds one set of variables per environment: the plain names for your real account, the same names with `MOCK` for the mock server, which accepts any value.
+
+```dotenv
+BOOKAMATE_USERNAME=your-username
+BOOKAMATE_API_KEY=your-api-key
+
+BOOKAMATE_MOCK_USERNAME=dev
+BOOKAMATE_MOCK_API_KEY=dummy
+```
+
+Tools load the file; the code only reads environment variables and never opens `.env` itself:
+
+- `uv run --env-file /path/to/bookamate/.env …` for the client and the MCP server (used in the agent setups below). Variables already set in the environment win over the file.
+- `{{$dotenv %keyVar}}` in the `.http` files. VS Code's [REST Client](https://marketplace.visualstudio.com/items?itemName=humao.rest-client) finds the root `.env` by searching upwards from the `.http` file, and the selected REST Client environment names which set to read.
+- `"envFile": "${workspaceFolder}/.env"` in a `launch.json` debug configuration.
+
+Define the REST Client environments in your VS Code user settings (or `.vscode/settings.json`, which is gitignored). They hold no secrets, only the base URL and the names of the variables to read:
+
+```jsonc
+"rest-client.environmentVariables": {
+  "live": { "baseUrl": "<bookamat API base URL>", "userVar": "BOOKAMATE_USERNAME", "keyVar": "BOOKAMATE_API_KEY" },
+  "mock": { "baseUrl": "http://127.0.0.1:8000", "userVar": "BOOKAMATE_MOCK_USERNAME", "keyVar": "BOOKAMATE_MOCK_API_KEY" }
+}
+```
+
+Keep credentials out of every other file, including `.vscode/`, `launch.json`, `*.code-workspace` files and `.http` files.
+
 ### Trying your working copy in an agent
 
 To try local changes in a real client, point it at `uv run` in your checkout. `uv run` runs the source as it is on disk, so every server restart picks up your edits.
@@ -41,7 +70,7 @@ Use a name of its own (here `bookamate-dev`) so it can sit next to an installed 
 #### Claude Code
 
 ```sh
-claude mcp add bookamate-dev -- uv run --directory /path/to/bookamate bookamate-mcp
+claude mcp add bookamate-dev -- uv run --env-file /path/to/bookamate/.env --directory /path/to/bookamate bookamate-mcp
 ```
 
 Check that it is connected with `/mcp`. After changing code, reconnect it in `/mcp` (or restart Claude Code). Remove it with `claude mcp remove bookamate-dev`.
@@ -55,7 +84,7 @@ Add to `~/.vibe/config.toml`, then restart Vibe:
 name = "bookamate-dev"
 transport = "stdio"
 command = "uv"
-args = ["run", "--directory", "/path/to/bookamate", "bookamate-mcp"]
+args = ["run", "--env-file", "/path/to/bookamate/.env", "--directory", "/path/to/bookamate", "bookamate-mcp"]
 ```
 
 #### Without an agent
@@ -63,12 +92,18 @@ args = ["run", "--directory", "/path/to/bookamate", "bookamate-mcp"]
 The MCP Inspector lists the tools and shows their raw results:
 
 ```sh
-npx @modelcontextprotocol/inspector uv run --directory /path/to/bookamate bookamate-mcp
+npx @modelcontextprotocol/inspector uv run --env-file /path/to/bookamate/.env --directory /path/to/bookamate bookamate-mcp
 ```
 
 ### Trying writes against the mock server
 
-Start the mock with `uv run bookamate-mock` and point `bookamate-dev` at the address it prints instead of bookamat. It accepts any credentials, and its data is synthetic. Only the resources and methods it mocks are available; everything else answers `501 Not Implemented`.
+Start the mock with `uv run bookamate-mock` and register a second server that points at the address it prints, with dummy credentials instead of the `.env` file. It accepts any credentials, and its data is synthetic. Only the resources and methods it mocks are available; everything else answers `501 Not Implemented`.
+
+```sh
+claude mcp add bookamate-mock-dev \
+  -e BOOKAMATE_BASE_URL=http://127.0.0.1:8000 -e BOOKAMATE_USERNAME=dev -e BOOKAMATE_API_KEY=dummy \
+  -- uv run --directory /path/to/bookamate bookamate-mcp
+```
 
 ## License
 

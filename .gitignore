@@ -232,6 +232,11 @@ __marimo__/
 # Generated mirror of the upstream bookamat API docs; never committed (see AGENTS.md)
 docs/bookamat-api/upstream/
 
+# Variants of .env (e.g. .env.local, or REST Client's planned .env.<environment>);
+# .env itself is ignored by the Python template above. .env.example is committed.
+.env.*
+!.env.example
+
 # Based on GitHub's VisualStudioCode template:
 # https://github.com/github/gitignore/blob/5e329a286aeb62cf9f7ffa6cf8721c4c3caae5b4/Global/VisualStudioCode.gitignore
 
