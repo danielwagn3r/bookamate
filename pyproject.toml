@@ -3,7 +3,7 @@
 [project]
 name = "bookamate-workspace"
 version = "0"
-requires-python = ">=3.14"
+requires-python = ">=3.14"  # Minimum Python per CODING_STANDARDS.md, "Repo rules".
 
 [tool.uv]
 package = false
