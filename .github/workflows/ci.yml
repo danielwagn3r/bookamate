@@ -23,7 +23,7 @@ jobs:
         python: ["3.14", "3.15"]
     steps:
       - uses: actions/checkout@v7
-      - uses: astral-sh/setup-uv@v10
+      - uses: astral-sh/setup-uv@v10.4.0  # publishes no major-version tag
         with:
           python-version: ${{ matrix.python }}
           enable-cache: true
@@ -36,7 +36,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
-      - uses: astral-sh/setup-uv@v10
+      - uses: astral-sh/setup-uv@v10.4.0  # publishes no major-version tag
         with:
           enable-cache: true
       - run: uv sync --all-packages --locked
