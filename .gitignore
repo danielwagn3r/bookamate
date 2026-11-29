@@ -229,6 +229,9 @@ __marimo__/
 
 # --- bookamate additions ---
 
+# SonarQube scanner work directory (uv run pysonar)
+.scannerwork/
+
 # Generated mirror of the upstream bookamat API docs; never committed (see AGENTS.md)
 docs/bookamat-api/upstream/
 

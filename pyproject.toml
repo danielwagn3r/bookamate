@@ -21,7 +21,9 @@ dev = [
     "bookamate-mock",
     "pre-commit>=4",
     "pyright>=1.1.400",
+    "pysonar>=1.11.0.6012",
     "pytest>=8",
+    "pytest-cov>=7.1.0",
     "ruff>=0.12",
     "unasync>=0.6",
 ]
@@ -57,3 +59,20 @@ select = [
 [tool.ruff.lint.per-file-ignores]
 # scripts/ are developer tools run in a terminal, not part of a package.
 "scripts/**" = ["T20"]
+
+# Local SonarQube analysis: uv run pytest --cov --cov-report=xml && uv run --env-file .env pysonar
+# SONAR_HOST_URL and SONAR_TOKEN come from .env (see .env.example), never from this file.
+[tool.sonar]
+projectKey = "danielwagn3r_bookamate_56bec62d-fd59-487f-bf79-5d4ff38bac2f"
+projectName = "bookamate"  # else pysonar takes [project] name, "bookamate-workspace"
+sources = "packages/bookamate/src,packages/bookamate-mcp/src,packages/bookamate-mock/src,scripts"
+tests = "packages/bookamate/tests,packages/bookamate-mcp/tests,packages/bookamate-mock/tests"
+# _sync/ is generated from _async/ (would count as duplicated code); the upstream docs mirror isn't code.
+exclusions = "packages/bookamate/src/bookamate/_sync/**,docs/bookamat-api/upstream/**"
+python.version = "3.14"
+python.coverage.reportPaths = "coverage.xml"
+
+[tool.coverage.run]
+source = ["packages", "scripts"]
+omit = ["packages/bookamate/src/bookamate/_sync/*"]
+relative_files = true  # relative paths in coverage.xml, so Sonar can match them to sources
