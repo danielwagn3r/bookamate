@@ -25,6 +25,8 @@ uv run pre-commit run --all-files # ruff, pyright, markdownlint, gitleaks, sync-
 
 CI runs these on every pull request and on every push to `main`. Tests run against `bookamate-mock`, a local mock of the bookamat API, and never call a real account.
 
+`uv run python scripts/fetch_api_docs.py` mirrors the upstream docs into `docs/bookamat-api/upstream/` (gitignored, German, one `.txt` per page). Rerun it before working on a resource and after a new upstream changelog entry; it lists the changed pages and prints the newest changelog date. `--base-url` mirrors from another docs root.
+
 ### Keeping secrets and real data out of the repo
 
 The repo is public and must never contain credentials or data from a real bookamat account. [gitleaks](https://github.com/gitleaks/gitleaks) checks this in the pre-commit hook and again in CI, since a local hook can be skipped. GitHub push protection is enabled as a further check.
