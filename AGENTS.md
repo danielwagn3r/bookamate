@@ -27,7 +27,7 @@ Run from the repo root.
 
 ## bookamat API
 
-Before building against an endpoint or mocking it in `bookamate-mock`, read the resource's page in `docs/bookamat-api/upstream/` and its notes in `docs/bookamat-api/<resource>.md`, if present. The upstream mirror is generated and gitignored; create it with `uv run python scripts/fetch_api_docs.py`. Never edit it. When the live API departs from the upstream docs, add the departure to the resource's notes file with the date and how you verified it.
+Before building against an endpoint or mocking it in `bookamate-mock`, read the resource's page in `docs/bookamat-api/upstream/` and its notes in `docs/bookamat-api/<resource>.md`, if present. The upstream mirror is generated and gitignored; create it with `uv run python scripts/fetch_api_docs.py`. Never edit it. When the live API deviates from the upstream docs, add the deviation to the resource's notes file with the date and how you verified it.
 
 ## Credentials
 

@@ -33,7 +33,7 @@ Chosen option: "Local mock server", because the client runs unchanged against it
 
 * The mock is its own unpublished workspace package, `bookamate-mock` (import package `bookamate_mock`), built with FastAPI and served by uvicorn; both stay dev dependencies.
 * FastAPI rather than the standard library's `http.server`, because the mock will grow towards all resources, including writes such as creating open bookings, and routing, parsing and validation by hand would grow with it.
-* It imports nothing from `bookamate` or `bookamate_mcp` and builds its responses from the upstream documentation's examples, adjusted for any departure recorded in `docs/bookamat-api/<resource>.md`. Sharing the client's models would let the client check itself.
+* It imports nothing from `bookamate` or `bookamate_mcp` and builds its responses from the upstream documentation's examples, adjusted for any deviation recorded in `docs/bookamat-api/<resource>.md`. Sharing the client's models would let the client check itself.
 * It keeps in-memory state per mocked resource, starts with selected resources and methods, and answers everything else with `501 Not Implemented` and a "not mocked" message, so a test fails loudly instead of getting an invented answer.
 * Errors follow bookamat's documented status codes and bodies: exception handlers replace FastAPI's default `422` and error responses.
 * Responses are built from the documented examples as raw data, not filtered through `response_model`, so fields the client must tolerate still reach it.
@@ -53,7 +53,7 @@ Chosen option: "Local mock server", because the client runs unchanged against it
 ### Confirmation
 
 Reviewers check that new tests run against `bookamate-mock` rather than adding stubs or a client mock, and that `bookamate-mock` imports nothing from the other packages.
-The mock stays faithful through a manual loop: a developer checks the endpoint by hand with the resource's `.http` file, records any departure in `docs/bookamat-api/<resource>.md` with the date and how it was verified, and updates the mock and its tests.
+The mock stays faithful through a manual loop: a developer checks the endpoint by hand with the resource's `.http` file, records any deviation in `docs/bookamat-api/<resource>.md` with the date and how it was verified, and updates the mock and its tests.
 
 ## Pros and Cons of the Options
 
