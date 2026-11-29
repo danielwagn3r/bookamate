@@ -27,6 +27,8 @@ CI runs these on every pull request and on every push to `main`. Tests run again
 
 `uv run python scripts/fetch_api_docs.py` mirrors the upstream docs into `docs/bookamat-api/upstream/` (gitignored, German, one `.txt` per page). Rerun it before working on a resource and after a new upstream changelog entry; it lists the changed pages and prints the newest changelog date. `--dry-run` downloads and reports the changes (added, changed and removed pages) without writing; `--base-url` mirrors from another docs root.
 
+SonarQube analysis runs locally against your own server: set `SONAR_HOST_URL` and `SONAR_TOKEN` in `.env`, then `uv run pytest --cov --cov-report=xml && uv run --env-file .env pysonar`. The settings (project key, sources, exclusions) are in `[tool.sonar]` in `pyproject.toml`.
+
 ### Keeping secrets and real data out of the repo
 
 The repo is public and must never contain credentials or data from a real bookamat account. [gitleaks](https://github.com/gitleaks/gitleaks) checks this in the pre-commit hook and again in CI, since a local hook can be skipped. GitHub push protection is enabled as a further check.
