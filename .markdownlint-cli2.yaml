@@ -1,0 +1,4 @@
+# The bare MADR templates have empty sections by design; MADR's own lint workflow skips them too.
+ignores:
+  - docs/adr/adr-template-bare.md
+  - docs/adr/adr-template-bare-minimal.md

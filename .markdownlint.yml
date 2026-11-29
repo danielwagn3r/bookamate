@@ -1,0 +1,4 @@
+default: true
+
+# Allow arbitrary line length: paragraphs are written on one line (or one sentence per line), as in MADR.
+MD013: false
