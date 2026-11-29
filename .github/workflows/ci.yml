@@ -12,6 +12,11 @@ concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true
 
+# The job names, including the matrix's Python versions, are required status
+# checks on the "Protect main" ruleset. Renaming a job or changing the matrix
+# means updating the ruleset in the same change (repo settings, or
+# `gh api repos/{owner}/{repo}/rulesets`); otherwise every PR waits for a check
+# that never runs.
 jobs:
   test:
     name: test (Python ${{ matrix.python }})
