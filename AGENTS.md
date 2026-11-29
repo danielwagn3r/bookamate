@@ -12,7 +12,7 @@ Run from the repo root.
 - Tests: `uv run pytest` (one package: `uv run pytest packages/bookamate`)
 - Lint and types: `uv run ruff check --fix && uv run ruff format && uv run pyright`
 - Regenerate the sync client: `uv run python scripts/generate_sync.py`
-- All hooks: `uv run pre-commit run --all-files`
+- All hooks: `uv run pre-commit run --all-files` (tracked files only: `git add` new files first, or their hooks show "Skipped")
 
 ## Architecture boundaries
 
