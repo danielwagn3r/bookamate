@@ -13,3 +13,21 @@ _Avoid_: API docs, official docs, the spec
 **Deviation**:
 A recorded difference between the live bookamat API's behaviour and the upstream docs.
 _Avoid_: departure, discrepancy, quirk
+
+### Publishing
+
+**MCP Registry**:
+The official listing of MCP servers, run by the Model Context Protocol project, from which most directories take their entries.
+_Avoid_: the registry, official registry
+
+**Directory**:
+Any site that lists MCP servers for people to find and install, whether it syncs from the MCP Registry or not.
+_Avoid_: marketplace, catalog, listing site
+
+**Namespace**:
+The part of a server name before the `/`, which the publisher proves they own; ours is `name.wagners`.
+_Avoid_: prefix, scope
+
+**Server name**:
+The permanent identity of `bookamate-mcp` in the MCP Registry, a namespace and a name joined by `/`: `name.wagners/bookamate-mcp`.
+_Avoid_: server ID, registry name, package name
