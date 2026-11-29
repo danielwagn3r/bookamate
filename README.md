@@ -37,7 +37,7 @@ The server then talks to your real bookamat account. bookamat has no test enviro
 
 Use a name of its own (here `bookamate-dev`) so it can sit next to an installed version.
 
-**Claude Code**
+#### Claude Code
 
 ```sh
 claude mcp add bookamate-dev -- uv run --directory /path/to/bookamate bookamate-mcp
@@ -45,7 +45,9 @@ claude mcp add bookamate-dev -- uv run --directory /path/to/bookamate bookamate-
 
 Check that it is connected with `/mcp`. After changing code, reconnect it in `/mcp` (or restart Claude Code). Remove it with `claude mcp remove bookamate-dev`.
 
-**Mistral Vibe:** add to `~/.vibe/config.toml`, then restart Vibe:
+#### Mistral Vibe
+
+Add to `~/.vibe/config.toml`, then restart Vibe:
 
 ```toml
 [[mcp_servers]]
@@ -55,7 +57,9 @@ command = "uv"
 args = ["run", "--directory", "/path/to/bookamate", "bookamate-mcp"]
 ```
 
-**Without an agent:** the MCP Inspector lists the tools and shows their raw results:
+#### Without an agent
+
+The MCP Inspector lists the tools and shows their raw results:
 
 ```sh
 npx @modelcontextprotocol/inspector uv run --directory /path/to/bookamate bookamate-mcp

@@ -9,6 +9,9 @@
 | [PEP 257](https://peps.python.org/pep-0257/) | Docstrings: why and what | Reviewer | review |
 | [Google Python Style Guide](https://google.github.io/styleguide/pyguide.html) | Design questions beyond PEP 8 (exceptions, defaults, comprehensions) | Reviewer | review |
 | [CommonMark](https://spec.commonmark.org/), [GitHub Flavored Markdown](https://github.github.com/gfm/) via [markdownlint](https://github.com/DavidAnson/markdownlint/blob/main/doc/Rules.md) | README, AGENTS.md, ADRs and all documents under `docs/` | markdownlint-cli2 | pre-commit, CI |
+| [MADR 4](https://adr.github.io/madr/) | ADRs in `docs/adr/`: the minimal template by default, the full template when the decision needs status, drivers, confirmation or pros and cons per option | Reviewer | review |
+| [MADR markdownlint configuration](https://github.com/adr/madr/blob/develop/.github/workflows/lint.yaml) | ADRs are linted with MADR's configuration (`docs/adr/.markdownlint.yml`: line length and duplicate headings allowed); the bare templates are excluded, as in MADR's own workflow | markdownlint-cli2 | pre-commit, CI |
+| [Semantic Versioning 2.0.0](https://semver.org/), within [PEP 440](https://peps.python.org/pep-0440/) | Versions of both packages, each released on its own. Breaking for `bookamate`: its public API. Breaking for `bookamate-mcp`: tool names, parameters, result shapes and annotations | Reviewer | review, release |
 | [Pydantic](https://docs.pydantic.dev/) | Requests validated strictly, responses parsed tolerantly (unknown fields allowed), amounts as `Decimal` | Tests | CI |
 | [pytest Good Practices](https://docs.pytest.org/en/stable/explanation/goodpractices.html) | Test layout, arrange-act-assert, one behaviour per test | Reviewer | review |
 | [unasync](https://github.com/python-trio/unasync) | Async core as the single source, sync variant generated | Regeneration check (diff = failure); ruff `TID251` against asyncio-specific APIs in the core | pre-commit, CI |
