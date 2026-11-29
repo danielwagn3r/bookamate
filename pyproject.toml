@@ -26,6 +26,7 @@ dev = [
     "pytest-cov>=7.1.0",
     "ruff>=0.12",
     "unasync>=0.6",
+    "zizmor>=1.33.1",
 ]
 
 [tool.pytest.ini_options]

@@ -20,7 +20,7 @@ The MCP server runs only locally, over stdio, with your own bookamat username an
 uv sync --all-packages
 uv run pre-commit install         # once: run the hooks on every commit
 uv run pytest
-uv run pre-commit run --all-files # ruff, pyright, markdownlint, gitleaks, sync-client check
+uv run pre-commit run --all-files # ruff, pyright, markdownlint, gitleaks, zizmor, sync-client check
 ```
 
 CI runs these on every pull request and on every push to `main`. Tests run against `bookamate-mock`, a local mock of the bookamat API, and never call a real account.

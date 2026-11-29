@@ -36,6 +36,12 @@ repos:
         language: system
         pass_filenames: false
         types_or: [python, pyi]
+      - id: zizmor
+        name: zizmor
+        entry: uv run zizmor .github/  # online audits (e.g. impostor commits) only with GH_TOKEN set
+        language: system
+        pass_filenames: false
+        files: ^\.github/
       - id: uv-lock
         name: uv.lock is up to date
         entry: uv lock --check
