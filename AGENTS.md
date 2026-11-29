@@ -29,6 +29,10 @@ Run from the repo root.
 
 Before building against an endpoint or mocking it in `bookamate-mock`, read the resource's page in `docs/bookamat-api/upstream/` and its notes in `docs/bookamat-api/<resource>.md`, if present. The upstream mirror is generated and gitignored; create it with `uv run python scripts/fetch_api_docs.py`. Never edit it. When the live API departs from the upstream docs, add the departure to the resource's notes file with the date and how you verified it.
 
+## Credentials
+
+Credentials live only in the root `.env`. Reference them by variable name (`uv run --env-file`, `{{$dotenv %keyVar}}` in `.http` files, `envFile` in `launch.json`) and leave `.env` unopened: its values would enter your context. Setup: `README.md`, "Credentials during development".
+
 ## Needs human approval
 
 - Any call against a real bookamat account. No test, CI job or other automation calls the live bookamat API; tests of both packages run against `bookamate-mock` (ADR 0002). Developers call it by hand, through `bookamate-mcp`, `bookamate`, or the REST Client `.http` files.
