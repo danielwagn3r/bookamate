@@ -1,0 +1,28 @@
+[project]
+name = "bookamate"
+version = "0.1.0.dev0"
+description = "Unofficial typed Python client for the bookamat API, async with a generated sync variant"
+readme = "README.md"
+license = "Apache-2.0"
+authors = [{ name = "Daniel Wagner" }]
+requires-python = ">=3.14"
+dependencies = ["httpx>=0.28"]
+classifiers = [
+    "Development Status :: 2 - Pre-Alpha",
+    "Programming Language :: Python :: 3",
+    "Typing :: Typed",
+]
+
+[project.urls]
+Repository = "https://github.com/danielwagn3r/bookamate"
+
+[build-system]
+requires = ["uv_build>=0.12.21,<0.13.0"]
+build-backend = "uv_build"
+
+[tool.ruff]
+extend = "../../pyproject.toml"
+
+[tool.ruff.lint.flake8-tidy-imports.banned-api]
+"bookamate_mcp".msg = "bookamate never imports from bookamate_mcp (AGENTS.md)."
+"bookamate_mock".msg = "bookamate never imports from bookamate_mock (ADR 0002)."

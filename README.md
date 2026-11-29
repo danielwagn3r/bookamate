@@ -18,10 +18,9 @@ The MCP server runs only locally, over stdio, with your own bookamat username an
 
 ```sh
 uv sync --all-packages
+uv run pre-commit install         # once: run the hooks on every commit
 uv run pytest
-uv run pyright
-uv run ruff check
-uv run ruff format --check
+uv run pre-commit run --all-files # ruff, pyright, markdownlint, gitleaks, sync-client check
 ```
 
 CI runs these on every pull request and on every push to `main`. Tests run against `bookamate-mock`, a local mock of the bookamat API, and never call a real account.
@@ -32,11 +31,17 @@ The repo is public and must never contain credentials or data from a real bookam
 
 ### Credentials during development
 
-Credentials live in one `.env` file in the repo root, which is gitignored. It holds one set of variables per environment: the plain names for your real account, the same names with `MOCK` for the mock server, which accepts any value.
+Credentials live in one `.env` file in the repo root, which is gitignored; start it from the committed template with `cp .env.example .env`. It holds one set of variables per environment: the plain names for your real account, the same names with `MOCK` for the mock server, which accepts any value.
 
 ```dotenv
 BOOKAMATE_USERNAME=your-username
 BOOKAMATE_API_KEY=your-api-key
+# Optional: your web UI subdomain, as in https://your-account.bookamat.com/, for links
+# into the web UI. The API doesn't expose it.
+BOOKAMATE_ACCOUNT=your-account
+
+# Optional; defaults to https://www.bookamat.com/api/v1/
+# BOOKAMATE_BASE_URL=
 
 BOOKAMATE_MOCK_USERNAME=dev
 BOOKAMATE_MOCK_API_KEY=dummy
@@ -52,8 +57,8 @@ Define the REST Client environments in your VS Code user settings (or `.vscode/s
 
 ```jsonc
 "rest-client.environmentVariables": {
-  "live": { "baseUrl": "<bookamat API base URL>", "userVar": "BOOKAMATE_USERNAME", "keyVar": "BOOKAMATE_API_KEY" },
-  "mock": { "baseUrl": "http://127.0.0.1:8000", "userVar": "BOOKAMATE_MOCK_USERNAME", "keyVar": "BOOKAMATE_MOCK_API_KEY" }
+  "live": { "baseUrl": "https://www.bookamat.com/api/v1", "userVar": "BOOKAMATE_USERNAME", "keyVar": "BOOKAMATE_API_KEY" },
+  "mock": { "baseUrl": "http://127.0.0.1:8000/api/v1", "userVar": "BOOKAMATE_MOCK_USERNAME", "keyVar": "BOOKAMATE_MOCK_API_KEY" }
 }
 ```
 
@@ -97,11 +102,11 @@ npx @modelcontextprotocol/inspector uv run --env-file /path/to/bookamate/.env --
 
 ### Trying writes against the mock server
 
-Start the mock with `uv run bookamate-mock` and register a second server that points at the address it prints, with dummy credentials instead of the `.env` file. It accepts any credentials, and its data is synthetic. Only the resources and methods it mocks are available; everything else answers `501 Not Implemented`.
+Start the mock with `uv run bookamate-mock` and register a second server that points at the base URL it prints, with dummy credentials instead of the `.env` file. It accepts any credentials, and its data is synthetic. Only the resources and methods it mocks are available; everything else answers `501 Not Implemented`.
 
 ```sh
 claude mcp add bookamate-mock-dev \
-  -e BOOKAMATE_BASE_URL=http://127.0.0.1:8000 -e BOOKAMATE_USERNAME=dev -e BOOKAMATE_API_KEY=dummy \
+  -e BOOKAMATE_BASE_URL=http://127.0.0.1:8000/api/v1/ -e BOOKAMATE_USERNAME=dev -e BOOKAMATE_API_KEY=dummy \
   -- uv run --directory /path/to/bookamate bookamate-mcp
 ```
 

@@ -1,0 +1,59 @@
+# Workspace root (ADR 0001). Not a package itself; it holds the dev tooling
+# shared by the three workspace members under packages/.
+[project]
+name = "bookamate-workspace"
+version = "0"
+requires-python = ">=3.14"
+
+[tool.uv]
+package = false
+
+[tool.uv.workspace]
+members = ["packages/*"]
+
+[tool.uv.sources]
+bookamate = { workspace = true }
+bookamate-mcp = { workspace = true }
+bookamate-mock = { workspace = true }
+
+[dependency-groups]
+dev = [
+    "bookamate-mock",
+    "pre-commit>=4",
+    "pyright>=1.1.400",
+    "pytest>=8",
+    "ruff>=0.12",
+    "unasync>=0.6",
+]
+
+[tool.pytest.ini_options]
+addopts = ["--import-mode=importlib", "-ra", "--strict-markers"]
+testpaths = ["packages"]
+xfail_strict = true
+
+[tool.pyright]
+include = ["packages", "scripts"]
+pythonVersion = "3.14"
+typeCheckingMode = "strict"
+venvPath = "."
+venv = ".venv"
+
+[tool.ruff]
+line-length = 100
+target-version = "py314"
+
+[tool.ruff.lint]
+select = [
+    "E", "W", "F",  # pycodestyle, pyflakes
+    "I",            # isort
+    "UP",           # pyupgrade
+    "B",            # bugbear
+    "SIM",          # simplify
+    "RUF",          # ruff-specific
+    "T20",          # print: stdout belongs to the MCP protocol
+    "TID",          # tidy imports: package boundaries (see per-package configs)
+]
+
+[tool.ruff.lint.per-file-ignores]
+# scripts/ are developer tools run in a terminal, not part of a package.
+"scripts/**" = ["T20"]

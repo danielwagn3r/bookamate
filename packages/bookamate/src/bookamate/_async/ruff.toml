@@ -1,0 +1,9 @@
+# The async core is the source for the generated sync client (scripts/generate_sync.py),
+# so it must not use APIs that have no sync counterpart after unasync's rewrite.
+extend = "../../../pyproject.toml"
+
+[lint.flake8-tidy-imports.banned-api]
+"bookamate_mcp".msg = "bookamate never imports from bookamate_mcp (AGENTS.md)."
+"bookamate_mock".msg = "bookamate never imports from bookamate_mock (ADR 0002)."
+"asyncio".msg = "Asyncio-specific APIs don't survive unasync; keep the async core transport-agnostic."
+"anyio".msg = "Anyio-specific APIs don't survive unasync; keep the async core transport-agnostic."

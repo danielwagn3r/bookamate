@@ -1,0 +1,26 @@
+# Unpublished (ADR 0002): a local stand-in for bookamat, for tests and manual trials.
+# Its dependencies reach developers only through the workspace's dev group.
+[project]
+name = "bookamate-mock"
+version = "0"
+description = "Local mock of the bookamat API for tests and trying things out; not published"
+requires-python = ">=3.14"
+dependencies = ["fastapi>=0.115", "uvicorn>=0.34"]
+classifiers = ["Private :: Do Not Upload"]
+
+[project.scripts]
+bookamate-mock = "bookamate_mock.__main__:main"
+
+[project.entry-points.pytest11]
+bookamate_mock = "bookamate_mock.pytest_plugin"
+
+[build-system]
+requires = ["uv_build>=0.12.21,<0.13.0"]
+build-backend = "uv_build"
+
+[tool.ruff]
+extend = "../../pyproject.toml"
+
+[tool.ruff.lint.flake8-tidy-imports.banned-api]
+"bookamate".msg = "bookamate-mock imports nothing from bookamate (ADR 0002)."
+"bookamate_mcp".msg = "bookamate-mock imports nothing from bookamate_mcp (ADR 0002)."
