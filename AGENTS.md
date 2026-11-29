@@ -27,7 +27,7 @@ Run from the repo root.
 
 ## bookamat API
 
-Before building against an endpoint or mocking it in `bookamate-mock`, read the resource's page in `docs/bookamat-api/upstream/` and its notes in `docs/bookamat-api/<resource>.md`, if present. The upstream mirror is generated and gitignored; create it with `uv run python scripts/fetch_api_docs.py`. Never edit it. When the live API deviates from the upstream docs, add the deviation to the resource's notes file with the date and how you verified it.
+Before building against an endpoint or mocking it in `bookamate-mock`, read the resource's page in `docs/bookamat-api/upstream/` and its notes in `docs/bookamat-api/<resource>.md`, if present. The upstream mirror is generated and gitignored; create or refresh it with `uv run python scripts/fetch_api_docs.py` before working on a resource (`--dry-run` shows whether it is stale). Never edit it. When the live API deviates from the upstream docs, add the deviation to the resource's notes file with the date and how you verified it.
 
 ## Credentials
 
@@ -43,7 +43,7 @@ Credentials live only in the root `.env`. Reference them by variable name (`uv r
 
 - Hooks pass, and `uv run pytest` passes for every package the change touches.
 - If `_async/` changed: sync client regenerated and committed in the same commit.
-- If the change departs from its issue or an existing ADR: a new ADR in `docs/adr/` ("Departs from …"), linked from the PR.
+- If the change departs from its issue while the PR is still open: amend the issue and say so in a comment. If it departs from a merged issue or an existing ADR: a new ADR in `docs/adr/` ("Departs from …"), linked from the PR.
 
 ## Branching: GitHub Flow
 
