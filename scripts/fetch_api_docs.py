@@ -62,7 +62,8 @@ def main() -> int:
     changed = sorted(name for name in new.keys() & old.keys() if new[name] != old[name])
 
     if args.dry_run:
-        print(f"{len(new)} pages downloaded; dry run, {TARGET} unchanged")
+        outcome = "nothing written" if old else "no mirror yet, nothing written"
+        print(f"{len(new)} pages downloaded; dry run, {outcome}")
     else:
         TARGET.mkdir(parents=True, exist_ok=True)
         for path in TARGET.iterdir():
