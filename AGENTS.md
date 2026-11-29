@@ -1,8 +1,8 @@
 # bookamate — agent guide
 
-Python client (`bookamate`) and local MCP server (`bookamate-mcp`) for the bookamat API, in one uv workspace. User-facing docs are in `README.md`; review standards in `CODING_STANDARDS.md`.
+Python client (`bookamate`) and local MCP server (`bookamate-mcp`) for the bookamat API, in one uv workspace, with an unpublished mock bookamat server (`bookamate-mock`) for tests. User-facing docs are in `README.md`; review standards in `CODING_STANDARDS.md`.
 
-`bookamate-mcp` is the package name and command; `bookamate_mcp` is its import package. Use the underscore only where code imports it.
+Package names and commands use hyphens (`bookamate-mcp`, `bookamate-mock`); their import packages use underscores (`bookamate_mcp`, `bookamate_mock`). Use the underscore only where code imports it.
 
 ## Commands
 
@@ -18,6 +18,7 @@ Run from the repo root.
 
 - `bookamate` never imports from `bookamate_mcp`.
 - The MCP server reaches bookamat only through `bookamate`'s client; no own HTTP client.
+- `bookamate-mock` imports nothing from `bookamate` or `bookamate_mcp`; its responses follow the upstream docs, so it doesn't share the client's assumptions (ADR 0002).
 - Every write operation (create, update, delete) is its own MCP tool, so the client can ask for approval.
 
 ## Generated files
@@ -26,11 +27,11 @@ Run from the repo root.
 
 ## bookamat API
 
-Before building against an endpoint or changing the fake bookamat, read the resource's page in `docs/bookamat-api/upstream/` and its notes in `docs/bookamat-api/<resource>.md`, if present. The upstream mirror is generated and gitignored; create it with `uv run python scripts/fetch_api_docs.py`. Never edit it. When the live API departs from the upstream docs, add the departure to the resource's notes file with the date and how you verified it.
+Before building against an endpoint or mocking it in `bookamate-mock`, read the resource's page in `docs/bookamat-api/upstream/` and its notes in `docs/bookamat-api/<resource>.md`, if present. The upstream mirror is generated and gitignored; create it with `uv run python scripts/fetch_api_docs.py`. Never edit it. When the live API departs from the upstream docs, add the departure to the resource's notes file with the date and how you verified it.
 
 ## Needs human approval
 
-- Any call against a real bookamat account. No test, CI job or other automation calls the live bookamat API; tests use the fake bookamat. Developers call it by hand, through `bookamate-mcp`, `bookamate`, or the REST Client `.http` files.
+- Any call against a real bookamat account. No test, CI job or other automation calls the live bookamat API; tests of both packages run against `bookamate-mock` (ADR 0002). Developers call it by hand, through `bookamate-mcp`, `bookamate`, or the REST Client `.http` files.
 - Committing recorded API responses. They must contain no real booking data.
 - Adding a runtime dependency.
 

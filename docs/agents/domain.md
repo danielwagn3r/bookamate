@@ -26,7 +26,8 @@ Single-context: one glossary and one ADR folder for the whole workspace, shared 
 │   └── 0002-….md
 └── packages/
     ├── bookamate/
-    └── bookamate-mcp/
+    ├── bookamate-mcp/
+    └── bookamate-mock/
 ```
 
 ## Use the glossary's vocabulary

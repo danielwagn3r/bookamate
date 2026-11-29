@@ -10,6 +10,7 @@ Python client (`bookamate`) and local MCP server (`bookamate-mcp`) for the [book
 | --- | --- |
 | `bookamate` | Typed client for the bookamat API, async with a generated sync variant |
 | `bookamate-mcp` | Local MCP server for AI agents such as Claude Code and Mistral Vibe, built on `bookamate` |
+| `bookamate-mock` | Local mock of the bookamat API for tests and for trying things out; not published |
 
 The MCP server runs only locally, over stdio, with your own bookamat username and personal API key. It talks to bookamat directly; there is no hosted version. Note that your agent's MCP client passes tool results, including booking data, to the AI provider behind it.
 
@@ -23,7 +24,7 @@ uv run ruff check
 uv run ruff format --check
 ```
 
-CI runs these on every pull request and on every push to `main`. Tests run against a fake bookamat, never against a real account.
+CI runs these on every pull request and on every push to `main`. Tests run against `bookamate-mock`, a local mock of the bookamat API, and never call a real account.
 
 ### Keeping secrets and real data out of the repo
 
@@ -33,7 +34,7 @@ The repo is public and must never contain credentials or data from a real bookam
 
 To try local changes in a real client, point it at `uv run` in your checkout. `uv run` runs the source as it is on disk, so every server restart picks up your edits.
 
-The server then talks to your real bookamat account. bookamat has no test environment and the account is audited, so try only reading this way; writing is tested against the fake bookamat only.
+The server then talks to your real bookamat account. bookamat has no test environment and the account is audited, so try only reading this way. To try writing, use the mock server instead (see below).
 
 Use a name of its own (here `bookamate-dev`) so it can sit next to an installed version.
 
@@ -64,6 +65,10 @@ The MCP Inspector lists the tools and shows their raw results:
 ```sh
 npx @modelcontextprotocol/inspector uv run --directory /path/to/bookamate bookamate-mcp
 ```
+
+### Trying writes against the mock server
+
+Start the mock with `uv run bookamate-mock` and point `bookamate-dev` at the address it prints instead of bookamat. It accepts any credentials, and its data is synthetic. Only the resources and methods it mocks are available; everything else answers `501 Not Implemented`.
 
 ## License
 
