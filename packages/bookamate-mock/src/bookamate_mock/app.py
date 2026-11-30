@@ -1,6 +1,6 @@
 """The mock's FastAPI app.
 
-Responses follow the upstream bookamat docs (``docs/bookamat-api/upstream/``) and
+Responses follow the upstream bookamat docs (``docs/bookamat-api/upstream/latest/``) and
 the deviations in ``docs/bookamat-api/<resource>.md``, never the client's code.
 Anything not mocked answers ``501 Not Implemented``, so a test fails loudly
 instead of getting an invented answer.
