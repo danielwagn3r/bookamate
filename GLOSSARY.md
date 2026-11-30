@@ -14,6 +14,22 @@ _Avoid_: API docs, official docs, the spec
 A recorded difference between the live bookamat API's behaviour and the upstream docs.
 _Avoid_: departure, discrepancy, quirk
 
+**Account**:
+A user's active annual package for a specific country and year (Paket).
+_Avoid_: YearPackage, UserPackage
+
+**Country Code**:
+The two-letter identifier for a country in bookamat API URLs (e.g. at for Austria, de for Germany).
+
+**Default Year**:
+The year to use when none is explicitly provided by the caller.
+
+**Setting**:
+A user's default configuration for a package, including tax and deductibility defaults (Grundeinstellung).
+
+**User Account**:
+The list of packages a user has access to, returned by /user/accounts/.
+
 ### Publishing
 
 **MCP Registry**:
