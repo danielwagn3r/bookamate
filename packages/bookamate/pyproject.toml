@@ -6,7 +6,10 @@ readme = "README.md"
 license = "Apache-2.0"
 authors = [{ name = "Daniel Wagner" }]
 requires-python = ">=3.14"
-dependencies = ["httpx>=0.28"]
+dependencies = [
+    "httpx>=0.28",
+    "pydantic>=2",
+]
 classifiers = [
     "Development Status :: 2 - Pre-Alpha",
     "Programming Language :: Python :: 3",

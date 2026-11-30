@@ -20,3 +20,24 @@ async def test_server_initializes_over_stdio(bookamate_mock_env: dict[str, str])
         result = await session.initialize()
 
     assert result.server_info.name == "bookamate"
+
+
+@pytest.mark.anyio
+async def test_list_user_accounts_over_stdio_reads_the_mock(
+    bookamate_mock_env: dict[str, str],
+) -> None:
+    params = StdioServerParameters(
+        command=sys.executable,
+        args=["-m", "bookamate_mcp"],
+        env={**os.environ, **bookamate_mock_env},
+    )
+
+    async with stdio_client(params) as (read, write), ClientSession(read, write) as session:
+        await session.initialize()
+        result = await session.call_tool("list_user_accounts", {})
+
+    assert not result.is_error
+    assert result.structured_content is not None
+    data = result.structured_content["data"]
+    assert data["count"] == 3
+    assert [account["year"] for account in data["accounts"]] == [2026, 2025, 2024]
