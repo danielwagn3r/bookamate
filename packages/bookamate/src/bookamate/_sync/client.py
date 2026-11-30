@@ -20,6 +20,8 @@ from bookamate._config import (
     ENV_BASE_URL,
     ENV_USERNAME,
 )
+from bookamate._errors import raise_for_status
+from bookamate._models import Account, ListResponse
 
 
 class Client:
@@ -89,6 +91,18 @@ class Client:
         if self.account is None:
             raise RuntimeError(f"no account set; pass account= or set {ENV_ACCOUNT}")
         return _web.web_url(self.account, country, year, path)
+
+    def list_accounts(self) -> ListResponse[Account]:
+        """List the user's active packages (Accounts), one per country and year.
+
+        Unlike every other resource, ``/user/accounts/`` has no ``<country>/<year>/``
+        prefix. Returns the first page only.
+
+        Raises:
+            BookamatError: If bookamat answers with an error status (``api:<status>``).
+        """
+        response = raise_for_status(self._http.get("user/accounts/"))
+        return ListResponse[Account].model_validate_json(response.content)
 
     def __repr__(self) -> str:
         # Never include the API key (CWE-532).
