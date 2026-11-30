@@ -44,10 +44,13 @@ Credentials live only in the root `.env`. Reference them by variable name (`uv r
 - Hooks pass, and `uv run pytest` passes for every package the change touches.
 - If `_async/` changed: sync client regenerated and committed in the same commit.
 - If the change departs from its issue while the PR is still open: amend the issue and say so in a comment. If it departs from a merged issue or an existing ADR: a new ADR in `docs/adr/` ("Departs from …"), linked from the PR.
+- The work is committed on a feature branch, not on `main`.
 
 ## Branching: GitHub Flow
 
-`main` is always releasable. Every change goes on a short-lived branch from `main` and reaches it through a pull request. Name branches `<prefix>/<issue-number>-<short-kebab-description>` (omit the number when there's no issue), e.g. `feature/12-list-bookings`.
+`main` is always releasable. Every change goes on a short-lived branch from `main` before writing code or committing and reaches it through a pull request. When a skill says "commit to the current branch", that means this feature branch, never `main`.
+
+Name branches `<prefix>/<issue-number>-<short-kebab-description>` (omit the number when there's no issue), e.g. `feature/12-list-bookings`.
 
 | Prefix | Use for |
 | --- | --- |
