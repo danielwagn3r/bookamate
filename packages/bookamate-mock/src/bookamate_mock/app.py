@@ -74,8 +74,8 @@ def create_app() -> FastAPI:
         if request.url.path.startswith(API_PREFIX) and not _API_KEY_AUTH.fullmatch(
             request.headers.get("authorization", "")
         ):
-            # bookamat documents 401, but answers 403 (docs/bookamat-api/basics.md,
-            # verified for a missing header; a malformed one is assumed to match).
+            # bookamat documents 401, but answers 403 for a missing or non-ApiKey
+            # header alike (docs/bookamat-api/basics.md).
             # A wrong key can't occur here: the mock accepts any credentials.
             return JSONResponse({"detail": "Anmeldedaten fehlen."}, status_code=403)
         if request.url.path.startswith(API_PREFIX) and state.next_error is not None:
