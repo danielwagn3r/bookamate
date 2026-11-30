@@ -63,6 +63,8 @@ Prefixes:
 
 MCP mapping:
 
-* code maps to MCP error code
-* message maps to MCP error message
-* errors maps to MCP error data
+* A BookamatError is a tool execution error ([MCP spec, Tools, "Error Handling"](https://modelcontextprotocol.io/specification/2026-07-28/server/tools#error-handling)): the tool result has `isError: true` and one text block.
+* The text is `<code>: <message>`, followed by one line `<field>: <error>` per field error, e.g. `api:429: Parallel requests are not allowed. Please wait for the response of your previous request.`
+* Protocol errors (JSON-RPC errors) stay with the MCP SDK, for unknown tools and malformed requests.
+
+Amended on 2026-11-30 while building the first tool (#31): the mapping first read "code maps to MCP error code, message to MCP error message, errors to MCP error data". That names a JSON-RPC protocol error, whose code is an integer and which the spec reserves for problems with the request itself. The error model above is unchanged.

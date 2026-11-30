@@ -1,7 +1,5 @@
 """The ``list_user_accounts`` tool, called in-process through the SDK's client."""
 
-import json
-
 import pytest
 from bookamate_mock import MockServer
 from mcp import Client
@@ -52,7 +50,7 @@ async def test_list_user_accounts_returns_the_accounts_as_data_without_context(
 
 
 @pytest.mark.anyio
-async def test_list_user_accounts_reports_a_bookamat_error_as_a_tool_error(
+async def test_a_bookamat_error_becomes_a_tool_error_with_code_and_message(
     bookamate_mock: MockServer, bookamate_mock_env: dict[str, str]
 ) -> None:
     # basics.html, "Parallele Requests"
@@ -62,13 +60,25 @@ async def test_list_user_accounts_reports_a_bookamat_error_as_a_tool_error(
         result = await client.call_tool("list_user_accounts")
 
     assert result.is_error
-    assert result.content[0].type == "text"
-    text = result.content[0].text  # the SDK puts "Error executing tool ...: " in front
-    assert json.loads(text[text.index("{") :]) == {
-        "code": "api:429",
-        "message": PARALLEL,
-        "errors": {},
-    }
+    assert [(block.type, getattr(block, "text", None)) for block in result.content] == [
+        ("text", f"api:429: {PARALLEL}")
+    ]
+
+
+@pytest.mark.anyio
+async def test_a_tool_error_lists_bookamats_field_errors_one_per_line(
+    bookamate_mock: MockServer, bookamate_mock_env: dict[str, str]
+) -> None:
+    # basics.html, "Fehlermeldungen"
+    bookamate_mock.state.fail_next(400, {"costaccount": ["This field may not be null."]})
+
+    async with Client(mcp) as client:
+        result = await client.call_tool("list_user_accounts")
+
+    assert result.is_error
+    assert [getattr(block, "text", None) for block in result.content] == [
+        "api:400: bookamat answered 400 Bad Request\ncostaccount: This field may not be null."
+    ]
 
 
 @pytest.mark.anyio
