@@ -19,10 +19,14 @@ A user's active annual package for a specific country and year (Paket).
 _Avoid_: YearPackage, UserPackage
 
 **Country Code**:
-The two-letter identifier for a country in bookamat API URLs (e.g. at for Austria, de for Germany).
+The two-letter identifier for a country in bookamat API URLs (e.g. at for Austria, de for Germany). An Account's `country` field holds the country's name (e.g. Österreich), not its code; the code is taken from the Account's `url` (`/at/2026/`).
+_Avoid_: country (on its own, when the code is meant)
 
 **Default Year**:
-The year to use when none is explicitly provided by the caller.
+The year to use when none is explicitly provided by the caller: the highest year among the user's Accounts.
+
+**Default Country**:
+The Country Code to use when none is explicitly provided by the caller: the one Account in the Default Year. If that year has Accounts in more than one country, there is no Default Country and the caller must pass one.
 
 **Setting**:
 A user's default configuration for a package, including tax and deductibility defaults (Grundeinstellung).
