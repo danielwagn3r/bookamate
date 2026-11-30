@@ -4,9 +4,17 @@ Notes on the upstream page `upstream/latest/basics.txt` (authentication, status 
 
 ## Deviations
 
-### Invalid credentials: 403, not 401
+### Rejected credentials: 403, not 401
 
 - **Upstream:** "401: UNAUTHORIZED Wird zurückgegeben, wenn kein Zugriff auf die Ressource erlaubt ist." No response body documented.
-- **Live:** an `Authorization: ApiKey <username>:<apikey>` header with a wrong API key answers `403` with the body `{"detail": "Invalid username or apikey."}`.
-- **Verified:** 2026-11-30, by the maintainer, by hand: `bookamate-mcp` in the MCP Inspector, tool `list_user_accounts`, with a deliberately wrong API key in `.env`. The tool returned `api:403: Invalid username or apikey.`
-- **Not yet verified:** the answer to a request with no `Authorization` header at all. `bookamate-mock` answers that with `401` and `{"detail": "Authentication credentials were not provided."}`, which is still a guess.
+- **Live:** bookamat answers `403 Forbidden` with a `detail` body. The message is German for a missing header and English for a wrong key:
+
+  | Request | Status | Body |
+  | --- | --- | --- |
+  | No `Authorization` header | `403` | `{"detail": "Anmeldedaten fehlen."}` |
+  | `Authorization: ApiKey <username>:<apikey>` with a wrong API key | `403` | `{"detail": "Invalid username or apikey."}` |
+
+- **Verified:** 2026-11-30, by the maintainer, by hand: the wrong key through `bookamate-mcp` (`list_user_accounts`) in the MCP Inspector, which returned `api:403: Invalid username or apikey.`; the missing header with a plain HTTP request to `GET /api/v1/user/accounts/`.
+- **Not verified:** a malformed header (e.g. another scheme than `ApiKey`). `bookamate-mock` assumes it is answered like a missing one.
+- **In `bookamate-mock`:** missing or malformed credentials answer `403` with `{"detail": "Anmeldedaten fehlen."}`. A wrong key can't be mocked, since the mock accepts any credentials.
+- **Reported upstream:** #32.
