@@ -16,18 +16,36 @@ The MCP server runs only locally, over stdio, with your own bookamat username an
 
 ## Development
 
-```sh
-uv sync --all-packages
-uv run pre-commit install         # once: run the hooks on every commit
-uv run pytest
-uv run pre-commit run --all-files # ruff, pyright, markdownlint, gitleaks, zizmor, sync-client check
-```
+### Commands
 
-CI runs these on every pull request and on every push to `main`. Tests run against `bookamate-mock`, a local mock of the bookamat API, and never call a real account.
+Run from the repo root. Where a command needs an absolute path, replace `/path/to/bookamate` with your checkout. The sections below explain the commands; this table is the one place they are spelled out.
 
-`uv run python scripts/fetch_api_docs.py` mirrors the upstream docs into `docs/bookamat-api/upstream/` (gitignored, German, one `.txt` per page). Each version it finds goes into a new folder named after the fetch time (`2026-11-30T160515Z`), `upstream/latest` points at the newest, and older folders stay untouched, so `diff -r` shows what changed between any two. A fetch without changes writes nothing. For each new version it finds compared with the previous one, the script adds an entry to the tracked [`docs/bookamat-api/upstream-changes.md`](docs/bookamat-api/upstream-changes.md): the new upstream changelog entries and the pages added, removed and changed; fill in its `Affects:` line before committing. Rerun it before working on a resource and after a new upstream changelog entry; it lists the changed pages and prints the newest changelog date. `--dry-run` downloads and reports the changes without writing; `--base-url` mirrors from another docs root. The first run after updating moves an older flat mirror into a dated folder.
+| Task | Command | Note |
+| --- | --- | --- |
+| Set up | `uv sync --all-packages` | |
+| Install the hooks | `uv run pre-commit install` | Once; the hooks then run on every commit |
+| Tests | `uv run pytest` | One package: `uv run pytest packages/bookamate`. Against the mock, never a real account |
+| Lint and types | `uv run ruff check --fix && uv run ruff format && uv run pyright` | |
+| All hooks | `uv run pre-commit run --all-files` | ruff, pyright, markdownlint, gitleaks, zizmor, sync-client check. Tracked files only: `git add` new files first |
+| Regenerate the sync client | `uv run python scripts/generate_sync.py` | After changing `_async/`; commit both together |
+| SonarQube analysis | `uv run pytest --cov --cov-report=xml && uv run --env-file .env pysonar` | Needs `SONAR_HOST_URL` and `SONAR_TOKEN` in `.env` |
+| Check the upstream docs for changes | `uv run python scripts/fetch_api_docs.py --dry-run` | Downloads and reports, writes nothing |
+| Refresh the upstream docs mirror | `uv run python scripts/fetch_api_docs.py` | Maintainer only; fill in the new log entry's `Affects:` line |
+| Start the mock server | `uv run bookamate-mock` | Prints its base URL; `--host` and `--port` change it (default `127.0.0.1:8000`) |
+| MCP Inspector against the mock | `npx @modelcontextprotocol/inspector -e BOOKAMATE_BASE_URL=http://127.0.0.1:8000/api/v1/ -e BOOKAMATE_USERNAME=dev -e BOOKAMATE_API_KEY=dummy -- uv run --directory /path/to/bookamate bookamate-mcp` | Mock running. `-e` variables go before `--`. Optional: `--protocol-era auto` before `--` (web UI only; the Inspector defaults to `legacy`) |
+| MCP Inspector against your account | `npx @modelcontextprotocol/inspector -- uv run --env-file /path/to/bookamate/.env --directory /path/to/bookamate bookamate-mcp` | Real account: read only. Optional: `--protocol-era auto` before `--` |
+| One MCP call without a browser | `npx @modelcontextprotocol/inspector --cli -e BOOKAMATE_BASE_URL=http://127.0.0.1:8000/api/v1/ -e BOOKAMATE_USERNAME=dev -e BOOKAMATE_API_KEY=dummy --method tools/list -- uv run --directory /path/to/bookamate bookamate-mcp` | Mock running. `--cli` comes first; call a tool with `--method tools/call --tool-name list_user_accounts` |
+| Register in Claude Code against the mock | `claude mcp add bookamate-mock-dev -e BOOKAMATE_BASE_URL=http://127.0.0.1:8000/api/v1/ -e BOOKAMATE_USERNAME=dev -e BOOKAMATE_API_KEY=dummy -- uv run --directory /path/to/bookamate bookamate-mcp` | Mock running |
+| Register in Claude Code against your account | `claude mcp add bookamate-dev -- uv run --env-file /path/to/bookamate/.env --directory /path/to/bookamate bookamate-mcp` | Real account: read only |
+| Remove a Claude Code registration | `claude mcp remove bookamate-dev` | Or `bookamate-mock-dev` |
 
-SonarQube analysis runs locally against your own server: set `SONAR_HOST_URL` and `SONAR_TOKEN` in `.env`, then `uv run pytest --cov --cov-report=xml && uv run --env-file .env pysonar`. The settings (project key, sources, exclusions) are in `[tool.sonar]` in `pyproject.toml`.
+### Checks, upstream docs and SonarQube
+
+CI runs the tests and all hooks on every pull request and on every push to `main`. Tests run against `bookamate-mock`, a local mock of the bookamat API, and never call a real account.
+
+The [upstream docs commands](#commands) mirror the upstream docs into `docs/bookamat-api/upstream/` (gitignored, German, one `.txt` per page). Each version the script finds goes into a new folder named after the fetch time (`2026-11-30T160515Z`), `upstream/latest` points at the newest, and older folders stay untouched, so `diff -r` shows what changed between any two. A fetch without changes writes nothing. For each new version it finds compared with the previous one, the script adds an entry to the tracked [`docs/bookamat-api/upstream-changes.md`](docs/bookamat-api/upstream-changes.md): the new upstream changelog entries and the pages added, removed and changed; fill in its `Affects:` line before committing. Rerun it before working on a resource and after a new upstream changelog entry; it lists the changed pages and prints the newest changelog date. `--dry-run` downloads and reports the changes without writing; `--base-url` mirrors from another docs root. The first run after updating moves an older flat mirror into a dated folder.
+
+SonarQube analysis runs locally against your own server, with the [command above](#commands) and `SONAR_HOST_URL` and `SONAR_TOKEN` set in `.env`. The settings (project key, sources, exclusions) are in `[tool.sonar]` in `pyproject.toml`.
 
 ### Keeping secrets and real data out of the repo
 
@@ -78,11 +96,7 @@ Use a name of its own (here `bookamate-dev`) so it can sit next to an installed 
 
 #### Claude Code
 
-```sh
-claude mcp add bookamate-dev -- uv run --env-file /path/to/bookamate/.env --directory /path/to/bookamate bookamate-mcp
-```
-
-Check that it is connected with `/mcp`. After changing code, reconnect it in `/mcp` (or restart Claude Code). Remove it with `claude mcp remove bookamate-dev`.
+Register it with the [Claude Code command for your account](#commands). Check that it is connected with `/mcp`. After changing code, reconnect it in `/mcp` (or restart Claude Code).
 
 #### Mistral Vibe
 
@@ -98,21 +112,11 @@ args = ["run", "--env-file", "/path/to/bookamate/.env", "--directory", "/path/to
 
 #### Without an agent
 
-The MCP Inspector lists the tools and shows their raw results:
-
-```sh
-npx @modelcontextprotocol/inspector uv run --env-file /path/to/bookamate/.env --directory /path/to/bookamate bookamate-mcp
-```
+The MCP Inspector lists the tools and shows their raw results, in a web UI or, with `--cli`, for one call in the terminal. See the [Inspector commands](#commands).
 
 ### Trying writes against the mock server
 
-Start the mock with `uv run bookamate-mock` and register a second server that points at the base URL it prints, with dummy credentials instead of the `.env` file. It accepts any credentials, and its data is synthetic. Only the resources and methods it mocks are available; everything else answers `501 Not Implemented`.
-
-```sh
-claude mcp add bookamate-mock-dev \
-  -e BOOKAMATE_BASE_URL=http://127.0.0.1:8000/api/v1/ -e BOOKAMATE_USERNAME=dev -e BOOKAMATE_API_KEY=dummy \
-  -- uv run --directory /path/to/bookamate bookamate-mcp
-```
+Start the mock and register a second server that points at the base URL it prints, with dummy credentials instead of the `.env` file; both commands are in the [table](#commands). The mock accepts any credentials, and its data is synthetic. Only the resources and methods it mocks are available; everything else answers `501 Not Implemented`.
 
 ## License
 
