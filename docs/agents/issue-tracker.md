@@ -16,7 +16,13 @@ Infer the repo from `git remote -v`; `gh` does this automatically when run insid
 
 ## Responses from the live API
 
-Live calls are the maintainer's (AGENTS.md, "Needs human approval"), so a bookamat response shown as live behaviour, in an issue, a PR, a comment or a notes file under `docs/bookamat-api/`, carries its source next to it: the maintainer, the date and the tool or tools, e.g. `run by the maintainer on <date>, via <tool>`, or a notes file's `**Verified:**` line. A response without its source is a defect: send it back, or ask the maintainer to run the request. To show what bookamat should return instead, quote the upstream docs' example and label it: `example from upstream <page>, "<section>"`. Issues and PRs are public: replace real booking data and ids in a pasted response with placeholders.
+A live response is input to a piece of work, not a piece of work itself: it can support the description of a feature, or start a fix, a refactoring or an enhancement. When an issue, a PR or a review needs bookamat's actual behaviour, ask the maintainer to run the request (AGENTS.md, "Needs human approval") and use the response there. It goes into that issue or PR, as part of its body or a comment, or into the resource's notes file when it shows a deviation, never into an issue or PR of its own. Show bookamat's behaviour only from what the maintainer ran, never from a response you wrote or reconstructed.
+
+Every live response you put on record names the maintainer, the date and the tool: `run by the maintainer on <date>, via <tool>`. In a notes file, its `**Verified:**` line carries the same three.
+
+Return a response that lacks them, or ask the maintainer to run the request. To show what bookamat should return instead, quote the upstream docs' example as `example from upstream <page>, "<section>"`.
+
+Issues and PRs are public: replace real booking data and ids in a pasted response with placeholders, and say so next to the source (`ids replaced`).
 
 ## Pull requests as a triage surface
 
