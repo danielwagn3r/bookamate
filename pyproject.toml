@@ -72,6 +72,8 @@ tests = "packages/bookamate/tests,packages/bookamate-mcp/tests,packages/bookamat
 exclusions = "packages/bookamate/src/bookamate/_sync/**,docs/bookamat-api/upstream/**"
 python.version = "3.14"
 python.coverage.reportPaths = "coverage.xml"
+# Developer tools: checked by every rule, but not held to the coverage gate.
+coverage.exclusions = "packages/bookamate-mock/src/**,scripts/**"
 
 [tool.coverage.run]
 source = ["packages", "scripts"]
