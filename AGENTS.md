@@ -14,7 +14,7 @@ Run from the repo root.
 - Regenerate the sync client: `uv run python scripts/generate_sync.py`
 - All hooks: `uv run pre-commit run --all-files` (tracked files only: `git add` new files first, or their hooks show "Skipped")
 
-Developer commands (mock server, MCP Inspector, Claude Code registration, SonarQube, upstream docs): the table in `README.md`, "Commands". Give developers those commands as written there instead of working out flags.
+Developer commands beyond these: the table in `README.md`, "Commands". Give developers those commands as written there instead of working out flags.
 
 ## Architecture boundaries
 
