@@ -50,6 +50,8 @@ Credentials live only in the root `.env`. Reference them by variable name (`uv r
 
 `main` is always releasable. Every change goes on a short-lived branch from `main` before writing code or committing and reaches it through a pull request. When a skill says "commit to the current branch", that means this feature branch, never `main`.
 
+Commit on the feature branch and leave pushing to the maintainer: they review commits locally and often amend or rewrite them before pushing. Push only when asked, and check `git log` and `git status` first when adding commits to a branch they may have reviewed or changed locally.
+
 Name branches `<prefix>/<issue-number>-<short-kebab-description>` (omit the number when there's no issue), e.g. `feature/12-list-bookings`.
 
 | Prefix | Use for |
