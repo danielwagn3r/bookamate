@@ -14,6 +14,10 @@ Issues and specs for this repo live as GitHub issues. Use the `gh` CLI for all o
 
 Infer the repo from `git remote -v`; `gh` does this automatically when run inside a clone.
 
+## Responses from the live API
+
+Live calls are the maintainer's (AGENTS.md, "Needs human approval"), so a bookamat response shown as live behaviour, in an issue, a PR, a comment or a notes file under `docs/bookamat-api/`, carries its source next to it: the maintainer, the date and the tool or tools, e.g. `run by the maintainer on <date>, via <tool>`, or a notes file's `**Verified:**` line. A response without its source is a defect: send it back, or ask the maintainer to run the request. To show what bookamat should return instead, quote the upstream docs' example and label it: `example from upstream <page>, "<section>"`. Issues and PRs are public: replace real booking data and ids in a pasted response with placeholders.
+
 ## Pull requests as a triage surface
 
 **PRs as a request surface: no.** _(Set to `yes` if this repo treats external PRs as feature requests; `/triage` reads this flag.)_
