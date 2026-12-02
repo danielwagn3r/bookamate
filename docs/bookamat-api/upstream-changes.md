@@ -1,6 +1,6 @@
 # Upstream docs changes
 
-Every version of the upstream bookamat docs in `docs/bookamat-api/upstream/` (gitignored, one folder per version, `latest` points at the newest) gets an entry here, newest first. `scripts/fetch_api_docs.py` writes the entry when a fetch finds changes: the upstream changelog entries since the previous version, and the evidence from comparing the two folders, with a note for each changed page the changelog entries don't name by its title or file name. The first fetch on a machine without a mirror has nothing to compare with and adds no entry. Before committing, check the noted pages with `diff -r`, add a row to the [impact table](impact.md) for each change that touches our code, and fill in `Affects:` with those rows, or "nothing in current code". The impact table, not this log, tracks what the changes mean for our code and whether that is handled.
+Every version of the upstream bookamat docs in `docs/bookamat-api/upstream/` (gitignored, one folder per version, `latest` points at the newest) gets an entry here, newest first. `scripts/fetch_api_docs.py` writes the entry when a fetch finds changes: the upstream changelog entries since the previous version, and the evidence from comparing the two folders, with a note for each changed page the changelog entries don't name by its title or file name. The first fetch on a machine without a mirror has nothing to compare with and adds no entry. Before committing, check the noted pages with `diff -r`, and update the [impact table](impact.md) as its "Rows come from" says: the table, not this log, tracks what the changes mean for our code and whether that is handled.
 
 ## 2026-11-30T160515Z
 
@@ -98,4 +98,4 @@ Inbetriebnahme + 1 bis Jahr der Inbetriebnahme + deductibility_years -
 
 Evidence: all 17 pages changed, line counts unknown. The changelog entry names `bookings`, `changelog`, `inventories`, `purchasetax_accounts`, `tags` and `user`. Of the other eleven, the entry's new rate limits and "Parallele Requests" probably explain `basics` and `general`, which describe them, and its "Abschreibungsarten" probably `configuration`. Without the previous version, the changes to `attachments_bookings`, `attachments_inventories`, `bank_accounts`, `cost_accounts`, `cost_centres`, `foreign_business_bases`, `tags_bookings` and `tags_inventories` can't be explained.
 
-Affects: rows in the [impact table](impact.md) for parallel requests, the hourly limit, `amounts` field errors, the change history and depreciation types. The other changes touch resources the code doesn't cover yet.
+Affects: see the [impact table](impact.md).
