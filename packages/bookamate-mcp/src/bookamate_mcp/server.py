@@ -5,19 +5,33 @@ client can ask for approval. Logs go to stderr only: stdout carries the protocol
 
 A ``BookamatError`` is a tool execution error (ADR 0004): the tool result has
 ``isError`` and one text block, ``<code>: <message>``, then one line per field error.
+
+The user's Accounts and Settings are cached per session, one stdio connection, until
+``refresh_configuration`` (ADR 0005).
 """
 
 import json
-from collections.abc import Awaitable, Callable
+from collections.abc import AsyncGenerator, Awaitable, Callable
+from contextlib import asynccontextmanager
 from typing import Annotated, Any, TypedDict
 
 from bookamate import Account, AsyncClient, BookamatError, Setting
-from mcp.server.mcpserver import MCPServer
+from mcp.server.mcpserver import Context, MCPServer
 from mcp.types import CallToolResult, TextContent, ToolAnnotations
 
+from bookamate_mcp._cache import ConfigurationCache
 from bookamate_mcp._resolve import resolve_account
 
-mcp = MCPServer("bookamate")
+
+@asynccontextmanager
+async def session(_: MCPServer[ConfigurationCache]) -> AsyncGenerator[ConfigurationCache]:
+    """Give each MCP session, one stdio connection, its own empty cache (ADR 0005)."""
+    yield ConfigurationCache()
+
+
+mcp = MCPServer("bookamate", lifespan=session)
+
+SessionContext = Context[ConfigurationCache, Any]
 
 READ_ONLY = ToolAnnotations(read_only_hint=True, open_world_hint=True)
 
@@ -78,16 +92,17 @@ def tool_error(error: BookamatError) -> CallToolResult:
 
 
 @mcp.tool(title="List bookamat accounts", annotations=READ_ONLY)
-async def list_user_accounts() -> Annotated[CallToolResult, AccountsResult]:
+async def list_user_accounts(ctx: SessionContext) -> Annotated[CallToolResult, AccountsResult]:
     """List the user's active bookamat packages (Accounts), one per country and year.
 
     Each account has the country's name as bookamat returns it (``country``) and the
     two-letter ``country_code`` that other tools take as ``country``. ``count`` is the
-    total bookamat reports; ``accounts`` holds the first page of them.
+    total bookamat reports; ``accounts`` holds the first page of them. Cached for the
+    session after the first call; ``refresh_configuration`` fetches them again.
     """
 
     async def build(client: AsyncClient) -> dict[str, Any]:
-        accounts = await client.list_accounts()
+        accounts = await ctx.request_context.lifespan_context.accounts(client)
         results = [account.model_dump(mode="json") for account in accounts.results]
         return {"data": {"count": accounts.count, "accounts": results}}
 
@@ -96,7 +111,7 @@ async def list_user_accounts() -> Annotated[CallToolResult, AccountsResult]:
 
 @mcp.tool(title="List bookamat settings", annotations=READ_ONLY)
 async def list_user_settings(
-    year: int | None = None, country: str | None = None
+    ctx: SessionContext, year: int | None = None, country: str | None = None
 ) -> Annotated[CallToolResult, SettingsResult]:
     """List the user's default configuration (Settings) for one bookamat package.
 
@@ -105,13 +120,15 @@ async def list_user_settings(
     across all countries, even when ``country`` is given; without ``country``, the
     one package in that year. If that year has packages in several countries, pass
     ``country`` (a ``country_code`` from ``list_user_accounts``). ``context`` says
-    which package was used.
+    which package was used. Cached for the session after the first call per package;
+    ``refresh_configuration`` fetches them again.
     """
 
     async def build(client: AsyncClient) -> dict[str, Any]:
-        accounts = await client.list_accounts()
+        cache = ctx.request_context.lifespan_context
+        accounts = await cache.accounts(client)
         account = resolve_account(accounts.results, country=country, year=year)
-        settings = await client.list_settings(account.country_code, account.year)
+        settings = await cache.settings(client, account.country_code, account.year)
         results = [setting.model_dump(mode="json") for setting in settings.results]
         return {
             "context": {
@@ -123,6 +140,22 @@ async def list_user_settings(
         }
 
     return await run(build)
+
+
+@mcp.tool(
+    title="Refresh bookamat configuration",
+    annotations=ToolAnnotations(read_only_hint=True, idempotent_hint=True, open_world_hint=False),
+)
+def refresh_configuration(ctx: SessionContext) -> str:
+    """Forget the user's Accounts and Settings cached for this session.
+
+    ``list_user_accounts`` and ``list_user_settings`` answer from a cache after their
+    first call in a session, and the defaults for year and country come from it too.
+    Call this after the user changed their packages or settings in bookamat; the next
+    calls fetch them again. Calls nothing in bookamat itself.
+    """
+    ctx.request_context.lifespan_context.clear()
+    return "Cleared the cached Accounts and Settings; the next calls fetch them from bookamat."
 
 
 def main() -> None:
