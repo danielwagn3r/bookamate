@@ -1,4 +1,7 @@
-"""The session cache of the user's configuration (ADR 0005)."""
+"""The session cache of the user's configuration (ADR 0005).
+
+Only configuration: booking data is never cached.
+"""
 
 from bookamate import Account, AsyncClient, ListResponse, Setting
 

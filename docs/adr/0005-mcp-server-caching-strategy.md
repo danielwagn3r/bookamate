@@ -70,6 +70,8 @@ Cache scope: Per MCP server session (stdio connection lifecycle).
 
 Cached data: Results of list_user_accounts and list_user_settings calls.
 
+Not cached: booking data. Caching it is neither necessary nor reasonable.
+
 Cache behavior:
 
 * First call: fetch from API, cache the result
