@@ -79,10 +79,25 @@ Define the REST Client environments in your VS Code user settings (or `.vscode/s
 
 ```jsonc
 "rest-client.environmentVariables": {
-  "live": { "baseUrl": "https://www.bookamat.com/api/v1", "userVar": "BOOKAMATE_USERNAME", "keyVar": "BOOKAMATE_API_KEY" },
-  "mock": { "baseUrl": "http://127.0.0.1:8000/api/v1", "userVar": "BOOKAMATE_MOCK_USERNAME", "keyVar": "BOOKAMATE_MOCK_API_KEY" }
+  "$shared": {
+    "country": "at",
+    "year": "2026"
+  },
+  "live": {
+    "base_url": "https://www.bookamat.com/api/v1",
+    "username_key": "BOOKAMATE_USERNAME",
+    "api_key_key": "BOOKAMATE_API_KEY",
+    "account_name_key": "BOOKAMATE_ACCOUNT"
+  },
+  "mock": {
+    "base_url": "http://127.0.0.1:8000/api/v1",
+    "username_key": "BOOKAMATE_MOCK_USERNAME",
+    "api_key_key": "BOOKAMATE_MOCK_API_KEY"
+  }
 }
 ```
+
+`country` and `year` choose the annual package the requests read. Keep `base_url` in each environment, not in `$shared`, so that `mock` never reaches the real API. Select an environment with Ctrl+Alt+E; with none selected, every `{{$dotenv %…_key}}` stays empty.
 
 Keep credentials out of every other file, including `.vscode/`, `launch.json`, `*.code-workspace` files and `.http` files.
 
