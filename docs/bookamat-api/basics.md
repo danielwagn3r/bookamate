@@ -20,3 +20,20 @@ Notes on the upstream page `upstream/latest/basics.txt` (authentication, status 
 - **No `WWW-Authenticate` header** on these `403` responses.
 - **In `bookamate-mock`:** a missing header, or one without the `ApiKey` scheme, answers `403` with `{"detail": "Anmeldedaten fehlen."}`. A wrong key can't be mocked, since the mock accepts any credentials.
 - **Reported upstream:** #32.
+
+### Packages without access: 403 or an HTML 404, not 401
+
+- **Upstream:** "Authentifizierung": only data of "eines aktiven, bezahlten Jahrespakete ab 2015" can be accessed. "Statuscodes": "401: UNAUTHORIZED Wird zurückgegeben, wenn kein Zugriff auf die Ressource erlaubt ist." and "404: NOT FOUND Wird zurückgegeben, wenn die Ressource nicht existiert." No body documented for either.
+- **Live:** a `/<country>/<year>/` URL for a package the user doesn't have answers depending on the year:
+
+  | Request | Status | Body |
+  | --- | --- | --- |
+  | `GET /api/v1/at/2019/user/settings/` (a year bookamat offers; the user never had a 2019 package) | `403` | `{"detail": "Inactive user."}`, `Content-Type: application/json` |
+  | `GET /api/v1/at/1980/user/settings/` | `404` | bookamat's HTML error page "Seite nicht gefunden", `Content-Type: text/html; charset=utf-8` |
+  | `GET /api/v1/at/2028/user/settings/` | `404` | the same HTML page |
+
+- **Verified:** 2026-12-03, run by the maintainer via VS Code REST Client, with valid credentials (username replaced). Only on `user/settings/`; other resources under the prefix probably answer the same.
+- **Reading:** a year bookamat offers but the user has no active package for is `403` "Inactive user."; a year it doesn't offer has no URL at all, so Django's HTML `404` answers. Where the offered years end is unknown.
+- **In the client:** `api:403` with `Inactive user.`, and `api:404` with the generic message, since the HTML body isn't JSON. `list_user_settings` never asks for such a package: it checks the Accounts first.
+- **In `bookamate-mock`:** a package without an Account answers `403` "Inactive user." for the years 2015 to the newest Account's, and an HTML `404` for any other. The upper bound is an assumption.
+- **Reported upstream:** to be added to #32.

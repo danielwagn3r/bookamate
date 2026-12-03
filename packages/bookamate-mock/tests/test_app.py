@@ -1,6 +1,7 @@
 """Behaviour shared by every mocked and unmocked endpoint."""
 
 import httpx
+import pytest
 
 from bookamate_mock import MockServer
 
@@ -69,3 +70,48 @@ def test_reset_drops_an_unused_fail_next(bookamate_mock: MockServer) -> None:
 
     response = httpx.get(f"{bookamate_mock.base_url}user/accounts/", headers=AUTH)
     assert response.status_code == 200
+
+
+def test_user_settings_answer_the_upstream_example_for_an_active_package(
+    bookamate_mock: MockServer,
+) -> None:
+    response = httpx.get(f"{bookamate_mock.base_url}at/2025/user/settings/", headers=AUTH)
+
+    assert response.status_code == 200
+    body = response.json()
+    assert (body["count"], body["next"], body["previous"]) == (1, None, None)
+    # user.txt, "Grundeinstellungen"; only the id is synthetic.
+    assert body["results"] == [
+        {
+            "id": 101,
+            "group": "1",
+            "purchasetax": True,
+            "purchasetax_range": "1",
+            "accounting_method": "cash",
+            "ic_report_range": "1",
+            "tax_percent": "20.00",
+            "deductibility_tax_percent": "100.00",
+            "deductibility_amount_percent": "100.00",
+        }
+    ]
+
+
+def test_a_year_bookamat_offers_without_an_active_package_answers_403_inactive_user(
+    bookamate_mock: MockServer,
+) -> None:
+    # docs/bookamat-api/basics.md, "Packages without access"
+    response = httpx.get(f"{bookamate_mock.base_url}at/2019/user/settings/", headers=AUTH)
+
+    assert response.status_code == 403
+    assert response.json() == {"detail": "Inactive user."}
+
+
+@pytest.mark.parametrize("year", [1980, 2028])
+def test_a_year_bookamat_doesnt_offer_answers_404_with_an_html_page(
+    bookamate_mock: MockServer, year: int
+) -> None:
+    # docs/bookamat-api/basics.md, "Packages without access"
+    response = httpx.get(f"{bookamate_mock.base_url}at/{year}/user/settings/", headers=AUTH)
+
+    assert response.status_code == 404
+    assert response.headers["content-type"].startswith("text/html")

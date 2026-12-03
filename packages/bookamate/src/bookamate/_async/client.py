@@ -20,7 +20,7 @@ from bookamate._config import (
     ENV_USERNAME,
 )
 from bookamate._errors import raise_for_status
-from bookamate._models import Account, ListResponse
+from bookamate._models import Account, ListResponse, Setting
 
 
 class AsyncClient:
@@ -104,6 +104,25 @@ class AsyncClient:
         """
         response = raise_for_status(await self._request("GET", "user/accounts/"))
         return ListResponse[Account].model_validate_json(response.content)
+
+    async def list_settings(self, country: str, year: int) -> ListResponse[Setting]:
+        """List the user's default configuration (Settings) for one package.
+
+        Args:
+            country: The package's Country Code, as in ``Account.country_code``
+                (e.g. ``"at"``).
+            year: The package's year.
+
+        Returns:
+            The first page of the package's Settings; the upstream example has one.
+
+        Raises:
+            BookamatError: If bookamat answers with an error status (``api:<status>``),
+                e.g. ``api:403`` for a year bookamat offers but the user has no
+                package for, ``api:404`` for a year it doesn't offer.
+        """
+        response = raise_for_status(await self._request("GET", f"{country}/{year}/user/settings/"))
+        return ListResponse[Setting].model_validate_json(response.content)
 
     async def _request(self, method: str, path: str) -> httpx.Response:
         """Send to ``path``, relative to the API root, with the user's credentials."""

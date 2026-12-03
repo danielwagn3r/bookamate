@@ -12,7 +12,7 @@ from typing import Any
 
 from fastapi import FastAPI, Request, Response
 from fastapi.exceptions import RequestValidationError
-from fastapi.responses import JSONResponse
+from fastapi.responses import HTMLResponse, JSONResponse
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
 API_PREFIX = "/api/v1"
@@ -30,18 +30,43 @@ _ACCOUNTS: list[dict[str, Any]] = [
     {"id": 102, "country": "Österreich", "year": 2024, "url": "/at/2024/"},
 ]
 
+# user.txt, "Grundeinstellungen": the upstream example, one per package, with the
+# package's id as a synthetic id.
+_SETTING: dict[str, Any] = {
+    "group": "1",
+    "purchasetax": True,
+    "purchasetax_range": "1",
+    "accounting_method": "cash",
+    "ic_report_range": "1",
+    "tax_percent": "20.00",
+    "deductibility_tax_percent": "100.00",
+    "deductibility_amount_percent": "100.00",
+}
+
+
+# basics.txt, "Authentifizierung": only active, paid packages "ab 2015" are accessible.
+_FIRST_YEAR = 2015
+
+
+# basics.md, "Packages without access": bookamat's HTML error page, shortened.
+_NOT_FOUND_PAGE = "<!DOCTYPE html><title>Seite nicht gefunden | bookamat</title>"
+
 
 class MockState:
     """In-memory state of the mocked resources, reset before each test."""
 
     def __init__(self) -> None:
         self.accounts: list[dict[str, Any]] = []
+        self.settings: dict[str, list[dict[str, Any]]] = {}
         self.next_error: JSONResponse | None = None
         self.reset()
 
     def reset(self) -> None:
         """Return every mocked resource to its initial data."""
         self.accounts = [dict(account) for account in _ACCOUNTS]
+        self.settings = {
+            account["url"]: [{"id": account["id"], **_SETTING}] for account in _ACCOUNTS
+        }
         self.next_error = None
 
     def fail_next(
@@ -54,6 +79,19 @@ class MockState:
         don't rest on invented answers.
         """
         self.next_error = JSONResponse(body, status_code=status_code, headers=headers)
+
+    def no_package(self, year: int) -> Response:
+        """The answer for a ``/<country>/<year>/`` URL the user has no Account for.
+
+        docs/bookamat-api/basics.md, "Packages without access": a year bookamat
+        offers answers ``403`` "Inactive user.", any other year an HTML ``404``.
+        Assumption: bookamat offers the years from 2015 to the newest Account's;
+        the live checks don't show where the offered years end.
+        """
+        newest = max((account["year"] for account in self.accounts), default=_FIRST_YEAR)
+        if _FIRST_YEAR <= year <= newest:
+            return JSONResponse({"detail": "Inactive user."}, status_code=403)
+        return HTMLResponse(_NOT_FOUND_PAGE, status_code=404)
 
 
 def _page(results: list[dict[str, Any]]) -> dict[str, Any]:
@@ -107,6 +145,16 @@ def create_app() -> FastAPI:
     @app.get(f"{API_PREFIX}/user/accounts/")
     async def list_accounts() -> JSONResponse:  # pyright: ignore[reportUnusedFunction]
         return JSONResponse(_page(state.accounts))
+
+    # user.txt, "Grundeinstellungen".
+    @app.get(f"{API_PREFIX}/{{country}}/{{year}}/user/settings/")
+    async def list_settings(  # pyright: ignore[reportUnusedFunction]
+        country: str, year: int
+    ) -> Response:
+        settings = state.settings.get(f"/{country}/{year}/")
+        if settings is None:
+            return state.no_package(year)
+        return JSONResponse(_page(settings))
 
     return app
 

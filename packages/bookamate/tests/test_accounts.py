@@ -4,24 +4,16 @@ Error bodies are the upstream docs' examples (basics.html, "Fehlermeldungen" and
 "Parallele Requests"); bookamat documents no body for 401.
 """
 
-import inspect
-from collections.abc import Awaitable
-
 import pytest
 from bookamate_mock import MockServer  # noqa: TID251  # typing the fixture (ADR 0002)
 
 from bookamate import AsyncClient, BookamatError, Client
 
+from ._variants import call
+
 PARALLEL = (
     "Parallel requests are not allowed. Please wait for the response of your previous request."
 )
-
-
-async def call[T](result: T | Awaitable[T]) -> T:
-    """Await the async variant's result; the sync variant's is already there."""
-    if inspect.isawaitable(result):
-        return await result
-    return result
 
 
 @pytest.mark.anyio
