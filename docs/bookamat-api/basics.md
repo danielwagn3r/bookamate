@@ -1,6 +1,6 @@
 # Basics: our notes
 
-Notes on the upstream page `upstream/latest/basics.txt` (authentication, status codes, errors). Upstream is the reference; this file records only where the live API differs from it.
+Notes on the upstream page `upstream/latest/basics.txt` (authentication, status codes, errors). Upstream is the reference; this file records where the live API differs from it, and what it shows where upstream says nothing.
 
 ## Deviations
 
@@ -37,3 +37,22 @@ Notes on the upstream page `upstream/latest/basics.txt` (authentication, status 
 - **In the client:** `api:403` with `Inactive user.`, and `api:404` with the generic message, since the HTML body isn't JSON. `list_user_settings` never asks for such a package: it checks the Accounts first.
 - **In `bookamate-mock`:** a package without an Account answers `403` "Inactive user." for the years 2015 to the newest Account's, and an HTML `404` for any other. The upper bound is an assumption.
 - **Reported upstream:** to be added to #32.
+
+## Undocumented behaviour
+
+### Caching: no validators, no lifetime, no rate-limit headers
+
+- **Upstream:** says nothing about caching, conditional requests or lifetimes. On limits, only that a reached one answers `429` with `Retry-After` (`general.txt`, "Limitierung der Zugriffe").
+- **Live:** a successful `GET /api/v1/user/accounts/` carries none of the headers a cache could use:
+
+  | Header | Value |
+  | --- | --- |
+  | `Cache-Control` | `no-transform` only: no `max-age`, `no-store` or `private` |
+  | `ETag`, `Last-Modified`, `Expires` | missing |
+  | `Vary` | `Cookie, Accept-Encoding` |
+  | `Allow` | `GET, HEAD, OPTIONS` |
+  | Rate-limit headers (remaining requests, reset) | missing |
+
+- **Verified:** 2026-12-03, run by the maintainer via VS Code REST Client, with valid credentials; response headers only. Only on `user/accounts/`; other resources probably answer the same.
+- **Reading:** without validators there are no conditional requests (`If-None-Match`, `If-Modified-Since`, `304`), and a `HEAD` can't tell whether data changed. bookamat neither sets a lifetime nor forbids keeping a response, so how long the MCP server caches is our decision (ADR 0005). The remaining request budget isn't visible before a `429`.
+- **In the client and `bookamate-mock`:** nothing to change; neither reads or sends these headers.
