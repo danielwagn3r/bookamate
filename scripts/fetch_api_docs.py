@@ -26,6 +26,7 @@ DEFAULT_BASE_URL = "https://www.bookamat.com/dokumentation/api/v1/"
 DOCS = Path(__file__).resolve().parent.parent / "docs/bookamat-api"
 TARGET = DOCS / "upstream"
 LOG = DOCS / "upstream-changes.md"
+IMPACT = DOCS / "impact.md"
 LATEST = "latest"
 FOLDER_FORMAT = "%Y-%m-%dT%H%M%SZ"  # sorts by time; no colons, for Windows
 SKIP = {"genindex", "search", "index"}  # Sphinx's own pages, and the index itself
@@ -197,7 +198,8 @@ def log_entry(name: str, base_name: str, old: Pages, new: Pages) -> str:
             lines.append(f"  - `{page}`: +{plus} / -{minus} lines{note}")
     lines += [
         "",
-        "Affects: TODO, fill in before committing (code, ADRs, tickets, mock).",
+        "Affects: TODO, before committing: update docs/bookamat-api/impact.md and link it"
+        ' here, or write "nothing in current code".',
         "",
     ]
     return "\n".join(lines)
@@ -260,7 +262,10 @@ def main() -> int:
             print(f"first version on this machine, nothing to compare: {LOG.name} unchanged")
         else:
             add_log_entry(LOG, log_entry(folder.name, base.name, old, new))
-            print(f"added an entry to {LOG.relative_to(DOCS.parent.parent)}; fill in Affects:")
+            print(
+                f"added an entry to {LOG.relative_to(DOCS.parent.parent)}; update"
+                f" {IMPACT.relative_to(DOCS.parent.parent)} and fill in Affects:"
+            )
     return 0
 
 
