@@ -1,6 +1,6 @@
 # Upstream docs changes
 
-Every version of the upstream bookamat docs in `docs/bookamat-api/upstream/` (gitignored, one folder per version, `latest` points at the newest) gets an entry here, newest first. `scripts/fetch_api_docs.py` writes the entry when a fetch finds changes: the upstream changelog entries since the previous version, and the evidence from comparing the two folders, with a note for each changed page the changelog entries don't name by its title or file name. The first fetch on a machine without a mirror has nothing to compare with and adds no entry. Before committing, fill in `Affects:` with the code, ADRs, tickets and mock behaviour the change touches, and check the noted pages with `diff -r`.
+Every version of the upstream bookamat docs in `docs/bookamat-api/upstream/` (gitignored, one folder per version, `latest` points at the newest) gets an entry here, newest first. `scripts/fetch_api_docs.py` writes the entry when a fetch finds changes: the upstream changelog entries since the previous version, and the evidence from comparing the two folders, with a note for each changed page the changelog entries don't name by its title or file name. The first fetch on a machine without a mirror has nothing to compare with and adds no entry. Before committing, check the noted pages with `diff -r`, and update the [impact table](impact.md) as its "Rows come from" says: the table, not this log, tracks what the changes mean for our code and whether that is handled.
 
 ## 2026-11-30T160515Z
 
@@ -98,4 +98,4 @@ Inbetriebnahme + 1 bis Jahr der Inbetriebnahme + deductibility_years -
 
 Evidence: all 17 pages changed, line counts unknown. The changelog entry names `bookings`, `changelog`, `inventories`, `purchasetax_accounts`, `tags` and `user`. Of the other eleven, the entry's new rate limits and "Parallele Requests" probably explain `basics` and `general`, which describe them, and its "Abschreibungsarten" probably `configuration`. Without the previous version, the changes to `attachments_bookings`, `attachments_inventories`, `bank_accounts`, `cost_accounts`, `cost_centres`, `foreign_business_bases`, `tags_bookings` and `tags_inventories` can't be explained.
 
-Affects: 429 and `Retry-After` handling in the client and in `bookamate-mock` (#28 maps 429 to `api:429`; retrying is out of its scope), ADR 0005.
+Affects: see the [impact table](impact.md).
