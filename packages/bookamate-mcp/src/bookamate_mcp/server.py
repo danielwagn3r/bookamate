@@ -6,8 +6,8 @@ client can ask for approval. Logs go to stderr only: stdout carries the protocol
 A ``BookamatError`` is a tool execution error (ADR 0004): the tool result has
 ``isError`` and one text block, ``<code>: <message>``, then one line per field error.
 
-The user's Accounts and Settings are cached per session, one stdio connection, until
-``refresh_configuration`` (ADR 0005).
+The user's Accounts and Settings are cached per session, one stdio connection, for
+15 minutes or until ``refresh_configuration`` (ADR 0005, ADR 0007).
 """
 
 import json
@@ -117,8 +117,8 @@ async def list_user_accounts(ctx: SessionContext) -> Annotated[CallToolResult, A
 
     Each account has the country's name as bookamat returns it (``country``) and the
     two-letter ``country_code`` that other tools take as ``country``. ``count`` is the
-    total bookamat reports; ``accounts`` holds the first page of them. Cached for the
-    session after the first call; ``refresh_configuration`` fetches them again.
+    total bookamat reports; ``accounts`` holds the first page of them. Cached for up to
+    15 minutes; ``refresh_configuration`` fetches them again sooner.
     """
 
     async def build(client: AsyncClient) -> dict[str, Any]:
@@ -140,8 +140,8 @@ async def list_user_settings(
     across all countries, even when ``country`` is given; without ``country``, the
     one package in that year. If that year has packages in several countries, pass
     ``country`` (a ``country_code`` from ``list_user_accounts``). ``context`` says
-    which package was used. Cached for the session after the first call per package;
-    ``refresh_configuration`` fetches them again.
+    which package was used. Cached for up to 15 minutes per package;
+    ``refresh_configuration`` fetches them again sooner.
     """
 
     async def build(client: AsyncClient) -> dict[str, Any]:
@@ -165,16 +165,16 @@ async def list_user_settings(
     title="Refresh bookamat configuration",
     annotations=ToolAnnotations(read_only_hint=True, open_world_hint=False),
 )
-def refresh_configuration(ctx: SessionContext) -> RefreshResult:
+async def refresh_configuration(ctx: SessionContext) -> RefreshResult:
     """Forget the user's Accounts and Settings cached for this session.
 
-    ``list_user_accounts`` and ``list_user_settings`` answer from a cache after their
-    first call in a session, and the defaults for year and country come from it too.
+    ``list_user_accounts`` and ``list_user_settings`` answer from a cache for up to 15
+    minutes, and the defaults for year and country come from it too.
     Call this after the user changed their packages or settings in bookamat; the next
     calls fetch them again. Calls nothing in bookamat itself. ``cleared`` names what
     was forgotten.
     """
-    cache(ctx).clear()
+    await cache(ctx).clear()
     return {"data": {"cleared": ["accounts", "settings"]}}
 
 

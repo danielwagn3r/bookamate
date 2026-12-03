@@ -79,3 +79,5 @@ Cache behavior:
 * refresh_configuration tool: clears cache, next call re-fetches
 
 Cache invalidation: Manual only (via refresh_configuration).
+
+[ADR 0007](0007-configuration-cache-ttl-and-single-flight.md) departs from this decision: entries expire after 15 minutes, and fetches are single-flight.
