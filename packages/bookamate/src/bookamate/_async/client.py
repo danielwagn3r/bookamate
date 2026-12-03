@@ -56,9 +56,8 @@ class AsyncClient:
             raise ValueError("username and api_key must not be empty")
         self.base_url = base_url
         self.account = None if account is None else _web.normalize_account(account)
-        # A caller's client stays as they configured it: URL and auth go with each request.
-        self._root = base_url if base_url.endswith("/") else f"{base_url}/"
-        self._auth = {"Authorization": f"ApiKey {username}:{api_key}"}
+        self._api_root = base_url if base_url.endswith("/") else f"{base_url}/"
+        self._auth_headers = {"Authorization": f"ApiKey {username}:{api_key}"}
         self._owns_http_client = http_client is None
         self._http = http_client or httpx.AsyncClient()
 
@@ -108,7 +107,7 @@ class AsyncClient:
 
     async def _request(self, method: str, path: str) -> httpx.Response:
         """Send to ``path``, relative to the API root, with the user's credentials."""
-        return await self._http.request(method, self._root + path, headers=self._auth)
+        return await self._http.request(method, self._api_root + path, headers=self._auth_headers)
 
     def __repr__(self) -> str:
         # Never include the API key (CWE-532).

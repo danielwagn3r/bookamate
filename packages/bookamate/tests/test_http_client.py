@@ -9,25 +9,73 @@ from bookamate_mock import MockServer  # noqa: TID251  # typing the fixture (ADR
 
 from bookamate import AsyncClient, Client
 
+EMPTY_PAGE: dict[str, object] = {"count": 0, "next": None, "previous": None, "results": []}
 
-def test_async_client_leaves_the_callers_http_client_unchanged() -> None:
-    http = httpx.AsyncClient(base_url="https://example.com/", headers={"X-Caller": "yes"})
 
-    AsyncClient(username="dev", api_key="secret-key", http_client=http)
+@pytest.mark.anyio
+async def test_async_client_leaves_the_callers_http_client_unchanged() -> None:
+    async with httpx.AsyncClient(
+        base_url="https://example.com/", headers={"X-Caller": "yes"}
+    ) as http:
+        AsyncClient(username="dev", api_key="secret-key", http_client=http)
 
-    assert http.base_url == "https://example.com/"
-    assert "Authorization" not in http.headers
-    assert http.headers["X-Caller"] == "yes"
+        assert http.base_url == "https://example.com/"
+        assert "Authorization" not in http.headers
+        assert http.headers["X-Caller"] == "yes"
 
 
 def test_client_leaves_the_callers_http_client_unchanged() -> None:
-    http = httpx.Client(base_url="https://example.com/", headers={"X-Caller": "yes"})
+    with httpx.Client(base_url="https://example.com/", headers={"X-Caller": "yes"}) as http:
+        Client(username="dev", api_key="secret-key", http_client=http)
 
-    Client(username="dev", api_key="secret-key", http_client=http)
+        assert http.base_url == "https://example.com/"
+        assert "Authorization" not in http.headers
+        assert http.headers["X-Caller"] == "yes"
 
-    assert http.base_url == "https://example.com/"
-    assert "Authorization" not in http.headers
-    assert http.headers["X-Caller"] == "yes"
+
+@pytest.mark.anyio
+async def test_async_client_sends_its_url_and_credentials_with_each_request() -> None:
+    sent: list[httpx.Request] = []
+
+    def answer(request: httpx.Request) -> httpx.Response:
+        sent.append(request)
+        return httpx.Response(200, json=EMPTY_PAGE)
+
+    transport = httpx.MockTransport(answer)
+    async with httpx.AsyncClient(base_url="https://example.com/", transport=transport) as http:
+        client = AsyncClient(
+            username="dev",
+            api_key="secret-key",
+            base_url="https://bookamat.test/api/v1",
+            http_client=http,
+        )
+
+        await client.list_accounts()
+
+    assert str(sent[0].url) == "https://bookamat.test/api/v1/user/accounts/"
+    assert sent[0].headers["Authorization"] == "ApiKey dev:secret-key"
+
+
+def test_client_sends_its_url_and_credentials_with_each_request() -> None:
+    sent: list[httpx.Request] = []
+
+    def answer(request: httpx.Request) -> httpx.Response:
+        sent.append(request)
+        return httpx.Response(200, json=EMPTY_PAGE)
+
+    transport = httpx.MockTransport(answer)
+    with httpx.Client(base_url="https://example.com/", transport=transport) as http:
+        client = Client(
+            username="dev",
+            api_key="secret-key",
+            base_url="https://bookamat.test/api/v1",
+            http_client=http,
+        )
+
+        client.list_accounts()
+
+    assert str(sent[0].url) == "https://bookamat.test/api/v1/user/accounts/"
+    assert sent[0].headers["Authorization"] == "ApiKey dev:secret-key"
 
 
 @pytest.mark.anyio
