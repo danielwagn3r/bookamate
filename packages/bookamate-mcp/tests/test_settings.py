@@ -1,0 +1,88 @@
+"""The ``list_user_settings`` tool, called in-process through the SDK's client.
+
+Choosing the package is tested in ``test_resolve.py``; these tests check the tool
+end to end, against ``bookamate-mock``.
+"""
+
+import pytest
+from mcp import Client
+
+from bookamate_mcp.server import mcp
+
+# user.txt, "Grundeinstellungen"; the mock's id is the package's.
+SETTING_2026 = {
+    "id": 100,
+    "group": "1",
+    "purchasetax": True,
+    "purchasetax_range": "1",
+    "accounting_method": "cash",
+    "ic_report_range": "1",
+    "tax_percent": "20.00",
+    "deductibility_tax_percent": "100.00",
+    "deductibility_amount_percent": "100.00",
+}
+
+
+@pytest.fixture
+def no_account(monkeypatch: pytest.MonkeyPatch) -> None:
+    """No ``BOOKAMATE_ACCOUNT``, whatever the developer's environment sets."""
+    monkeypatch.delenv("BOOKAMATE_ACCOUNT", raising=False)
+
+
+@pytest.mark.anyio
+@pytest.mark.usefixtures("no_account")
+async def test_without_arguments_lists_the_newest_packages_settings_with_its_context(
+    bookamate_mock_env: dict[str, str],
+) -> None:
+    async with Client(mcp) as client:
+        result = await client.call_tool("list_user_settings")
+
+    assert not result.is_error
+    assert result.structured_content == {
+        "context": {"account": None, "country": "at", "year": 2026},
+        "data": {"count": 1, "settings": [SETTING_2026]},
+    }
+
+
+@pytest.mark.anyio
+async def test_explicit_year_and_country_and_the_account_end_up_in_the_context(
+    bookamate_mock_env: dict[str, str], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setenv("BOOKAMATE_ACCOUNT", "example")
+
+    async with Client(mcp) as client:
+        result = await client.call_tool("list_user_settings", {"year": 2025, "country": "AT"})
+
+    assert not result.is_error
+    assert result.structured_content is not None
+    assert result.structured_content["context"] == {
+        "account": "example",
+        "country": "at",
+        "year": 2025,
+    }
+    assert result.structured_content["data"]["settings"][0]["id"] == 101
+
+
+@pytest.mark.anyio
+async def test_a_year_without_a_package_is_a_tool_error_naming_the_available_ones(
+    bookamate_mock_env: dict[str, str],
+) -> None:
+    async with Client(mcp) as client:
+        result = await client.call_tool("list_user_settings", {"year": 2019})
+
+    assert result.is_error
+    assert [getattr(block, "text", None) for block in result.content] == [
+        "client:unknown_account: no package for 2019; available: at/2026, at/2025, at/2024"
+    ]
+
+
+@pytest.mark.anyio
+async def test_list_user_settings_advertises_context_and_data_and_is_read_only() -> None:
+    async with Client(mcp) as client:
+        tools = {tool.name: tool for tool in (await client.list_tools()).tools}
+
+    tool = tools["list_user_settings"]
+    assert tool.output_schema is not None
+    assert set(tool.output_schema["properties"]) == {"context", "data"}
+    assert tool.annotations is not None
+    assert tool.annotations.read_only_hint is True

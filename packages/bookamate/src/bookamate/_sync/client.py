@@ -21,7 +21,7 @@ from bookamate._config import (
     ENV_USERNAME,
 )
 from bookamate._errors import raise_for_status
-from bookamate._models import Account, ListResponse
+from bookamate._models import Account, ListResponse, Setting
 
 
 class Client:
@@ -103,6 +103,24 @@ class Client:
         """
         response = raise_for_status(self._http.get("user/accounts/"))
         return ListResponse[Account].model_validate_json(response.content)
+
+    def list_settings(self, country: str, year: int) -> ListResponse[Setting]:
+        """List the user's default configuration (Settings) for one package.
+
+        Args:
+            country: The package's Country Code, as in ``Account.country_code``
+                (e.g. ``"at"``).
+            year: The package's year.
+
+        Returns the first page only; the upstream example has one Setting per package.
+
+        Raises:
+            BookamatError: If bookamat answers with an error status (``api:<status>``),
+                e.g. ``api:403`` for a year bookamat offers but the user has no
+                package for, ``api:404`` for a year it doesn't offer.
+        """
+        response = raise_for_status(self._http.get(f"{country}/{year}/user/settings/"))
+        return ListResponse[Setting].model_validate_json(response.content)
 
     def __repr__(self) -> str:
         # Never include the API key (CWE-532).
