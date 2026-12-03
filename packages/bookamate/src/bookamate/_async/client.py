@@ -111,7 +111,8 @@ class AsyncClient:
                 (e.g. ``"at"``).
             year: The package's year.
 
-        Returns the first page only; the upstream example has one Setting per package.
+        Returns:
+            The first page of the package's Settings; the upstream example has one.
 
         Raises:
             BookamatError: If bookamat answers with an error status (``api:<status>``),

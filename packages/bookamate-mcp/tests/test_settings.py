@@ -45,22 +45,30 @@ async def test_without_arguments_lists_the_newest_packages_settings_with_its_con
 
 
 @pytest.mark.anyio
-async def test_explicit_year_and_country_and_the_account_end_up_in_the_context(
-    bookamate_mock_env: dict[str, str], monkeypatch: pytest.MonkeyPatch
+@pytest.mark.usefixtures("no_account")
+async def test_explicit_year_and_country_choose_that_package(
+    bookamate_mock_env: dict[str, str],
 ) -> None:
-    monkeypatch.setenv("BOOKAMATE_ACCOUNT", "example")
-
     async with Client(mcp) as client:
         result = await client.call_tool("list_user_settings", {"year": 2025, "country": "AT"})
 
     assert not result.is_error
     assert result.structured_content is not None
-    assert result.structured_content["context"] == {
-        "account": "example",
-        "country": "at",
-        "year": 2025,
-    }
+    assert result.structured_content["context"] == {"account": None, "country": "at", "year": 2025}
     assert result.structured_content["data"]["settings"][0]["id"] == 101
+
+
+@pytest.mark.anyio
+async def test_the_configured_account_ends_up_in_the_context(
+    bookamate_mock_env: dict[str, str], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setenv("BOOKAMATE_ACCOUNT", "example")
+
+    async with Client(mcp) as client:
+        result = await client.call_tool("list_user_settings")
+
+    assert result.structured_content is not None
+    assert result.structured_content["context"]["account"] == "example"
 
 
 @pytest.mark.anyio

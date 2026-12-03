@@ -33,7 +33,7 @@ class AccountsResult(TypedDict):
     data: AccountsData
 
 
-class Context(TypedDict):
+class PackageContext(TypedDict):
     """The package a per-package tool worked on (ADR 0006)."""
 
     account: str | None
@@ -47,7 +47,7 @@ class SettingsData(TypedDict):
 
 
 class SettingsResult(TypedDict):
-    context: Context
+    context: PackageContext
     data: SettingsData
 
 
@@ -101,15 +101,16 @@ async def list_user_settings(
     """List the user's default configuration (Settings) for one bookamat package.
 
     Settings hold the package's tax setup and the initial percentages bookings
-    start from. Without ``year``, uses the newest year the user has a package for;
-    without ``country``, the one package in that year. If that year has packages
-    in several countries, pass ``country`` (a ``country_code`` from
-    ``list_user_accounts``). ``context`` says which package was used.
+    start from. Without ``year``, uses the newest year the user has a package for,
+    across all countries, even when ``country`` is given; without ``country``, the
+    one package in that year. If that year has packages in several countries, pass
+    ``country`` (a ``country_code`` from ``list_user_accounts``). ``context`` says
+    which package was used.
     """
 
     async def build(client: AsyncClient) -> dict[str, Any]:
         accounts = await client.list_accounts()
-        account = resolve_account(accounts.results, year, country)
+        account = resolve_account(accounts.results, country=country, year=year)
         settings = await client.list_settings(account.country_code, account.year)
         results = [setting.model_dump(mode="json") for setting in settings.results]
         return {

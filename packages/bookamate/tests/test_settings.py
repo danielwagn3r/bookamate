@@ -6,7 +6,7 @@ import pytest
 
 from bookamate import AsyncClient, BookamatError, Client
 
-from .test_accounts import call
+from ._variants import call
 
 
 @pytest.mark.anyio

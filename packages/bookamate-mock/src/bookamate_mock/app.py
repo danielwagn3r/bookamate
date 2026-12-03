@@ -44,6 +44,14 @@ _SETTING: dict[str, Any] = {
 }
 
 
+# basics.txt, "Authentifizierung": only active, paid packages "ab 2015" are accessible.
+_FIRST_YEAR = 2015
+
+
+# basics.md, "Packages without access": bookamat's HTML error page, shortened.
+_NOT_FOUND_PAGE = "<!DOCTYPE html><title>Seite nicht gefunden | bookamat</title>"
+
+
 class MockState:
     """In-memory state of the mocked resources, reset before each test."""
 
@@ -84,10 +92,6 @@ class MockState:
         if _FIRST_YEAR <= year <= newest:
             return JSONResponse({"detail": "Inactive user."}, status_code=403)
         return HTMLResponse(_NOT_FOUND_PAGE, status_code=404)
-
-
-# basics.txt, "Authentifizierung": only active, paid packages "ab 2015" are accessible.
-_FIRST_YEAR = 2015
 
 
 def _page(results: list[dict[str, Any]]) -> dict[str, Any]:
@@ -153,10 +157,6 @@ def create_app() -> FastAPI:
         return JSONResponse(_page(settings))
 
     return app
-
-
-# basics.md, "Packages without access": bookamat's HTML error page, shortened.
-_NOT_FOUND_PAGE = "<!DOCTYPE html><title>Seite nicht gefunden | bookamat</title>"
 
 
 def _not_mocked(request: Request) -> JSONResponse:

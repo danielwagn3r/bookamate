@@ -5,7 +5,9 @@ from collections.abc import Sequence
 from bookamate import Account, BookamatError
 
 
-def resolve_account(accounts: Sequence[Account], year: int | None, country: str | None) -> Account:
+def resolve_account(
+    accounts: Sequence[Account], *, country: str | None, year: int | None
+) -> Account:
     """Return the Account for ``year`` and ``country``, filling in the defaults."""
     # Not seen live: every user keeps at least the package from signup.
     if not accounts:
