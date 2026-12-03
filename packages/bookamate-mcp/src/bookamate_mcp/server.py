@@ -24,14 +24,24 @@ from bookamate_mcp._resolve import resolve_account
 
 
 @asynccontextmanager
-async def session(_: MCPServer[ConfigurationCache]) -> AsyncGenerator[ConfigurationCache]:
-    """Give each MCP session, one stdio connection, its own empty cache (ADR 0005)."""
+async def session_cache(_: MCPServer[ConfigurationCache]) -> AsyncGenerator[ConfigurationCache]:
+    """Give each server run an empty cache (ADR 0005).
+
+    The SDK enters the lifespan once per run; over stdio, which ``main`` serves,
+    that is one connection, so one MCP session.
+    """
     yield ConfigurationCache()
 
 
-mcp = MCPServer("bookamate", lifespan=session)
+mcp = MCPServer("bookamate", lifespan=session_cache)
 
 SessionContext = Context[ConfigurationCache, Any]
+
+
+def cache(ctx: SessionContext) -> ConfigurationCache:
+    """Return this session's configuration cache."""
+    return ctx.request_context.lifespan_context
+
 
 READ_ONLY = ToolAnnotations(read_only_hint=True, open_world_hint=True)
 
@@ -63,6 +73,16 @@ class SettingsData(TypedDict):
 class SettingsResult(TypedDict):
     context: PackageContext
     data: SettingsData
+
+
+class RefreshData(TypedDict):
+    cleared: list[str]
+
+
+class RefreshResult(TypedDict):
+    """Year/country-agnostic, so ``data`` only and no ``context`` (ADR 0006)."""
+
+    data: RefreshData
 
 
 async def run(build: Callable[[AsyncClient], Awaitable[dict[str, Any]]]) -> CallToolResult:
@@ -102,7 +122,7 @@ async def list_user_accounts(ctx: SessionContext) -> Annotated[CallToolResult, A
     """
 
     async def build(client: AsyncClient) -> dict[str, Any]:
-        accounts = await ctx.request_context.lifespan_context.accounts(client)
+        accounts = await cache(ctx).accounts(client)
         results = [account.model_dump(mode="json") for account in accounts.results]
         return {"data": {"count": accounts.count, "accounts": results}}
 
@@ -125,10 +145,9 @@ async def list_user_settings(
     """
 
     async def build(client: AsyncClient) -> dict[str, Any]:
-        cache = ctx.request_context.lifespan_context
-        accounts = await cache.accounts(client)
+        accounts = await cache(ctx).accounts(client)
         account = resolve_account(accounts.results, country=country, year=year)
-        settings = await cache.settings(client, account.country_code, account.year)
+        settings = await cache(ctx).settings(client, account.country_code, account.year)
         results = [setting.model_dump(mode="json") for setting in settings.results]
         return {
             "context": {
@@ -144,18 +163,19 @@ async def list_user_settings(
 
 @mcp.tool(
     title="Refresh bookamat configuration",
-    annotations=ToolAnnotations(read_only_hint=True, idempotent_hint=True, open_world_hint=False),
+    annotations=ToolAnnotations(read_only_hint=True, open_world_hint=False),
 )
-def refresh_configuration(ctx: SessionContext) -> str:
+def refresh_configuration(ctx: SessionContext) -> RefreshResult:
     """Forget the user's Accounts and Settings cached for this session.
 
     ``list_user_accounts`` and ``list_user_settings`` answer from a cache after their
     first call in a session, and the defaults for year and country come from it too.
     Call this after the user changed their packages or settings in bookamat; the next
-    calls fetch them again. Calls nothing in bookamat itself.
+    calls fetch them again. Calls nothing in bookamat itself. ``cleared`` names what
+    was forgotten.
     """
-    ctx.request_context.lifespan_context.clear()
-    return "Cleared the cached Accounts and Settings; the next calls fetch them from bookamat."
+    cache(ctx).clear()
+    return {"data": {"cleared": ["accounts", "settings"]}}
 
 
 def main() -> None:
