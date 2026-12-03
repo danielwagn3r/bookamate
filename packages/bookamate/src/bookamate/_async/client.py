@@ -49,15 +49,17 @@ class AsyncClient:
                 ``https://<account>.bookamat.com/``. The API doesn't expose it;
                 it is needed only for ``web_url()``.
             http_client: An httpx client to send requests with, for custom
-                transports or timeouts. Its base URL and auth are replaced.
+                transports or timeouts. It stays the caller's: the client neither
+                changes its base URL or headers nor closes it.
         """
         if not username or not api_key:
             raise ValueError("username and api_key must not be empty")
         self.base_url = base_url
         self.account = None if account is None else _web.normalize_account(account)
+        self._api_root = base_url if base_url.endswith("/") else f"{base_url}/"
+        self._auth_headers = {"Authorization": f"ApiKey {username}:{api_key}"}
+        self._owns_http_client = http_client is None
         self._http = http_client or httpx.AsyncClient()
-        self._http.base_url = httpx.URL(base_url)
-        self._http.headers["Authorization"] = f"ApiKey {username}:{api_key}"
 
     @classmethod
     def from_env(cls) -> Self:
@@ -100,16 +102,21 @@ class AsyncClient:
         Raises:
             BookamatError: If bookamat answers with an error status (``api:<status>``).
         """
-        response = raise_for_status(await self._http.get("user/accounts/"))
+        response = raise_for_status(await self._request("GET", "user/accounts/"))
         return ListResponse[Account].model_validate_json(response.content)
+
+    async def _request(self, method: str, path: str) -> httpx.Response:
+        """Send to ``path``, relative to the API root, with the user's credentials."""
+        return await self._http.request(method, self._api_root + path, headers=self._auth_headers)
 
     def __repr__(self) -> str:
         # Never include the API key (CWE-532).
         return f"{type(self).__name__}(base_url={self.base_url!r})"
 
     async def aclose(self) -> None:
-        """Close the underlying HTTP connections."""
-        await self._http.aclose()
+        """Close the underlying HTTP connections, unless the caller passed ``http_client``."""
+        if self._owns_http_client:
+            await self._http.aclose()
 
     async def __aenter__(self) -> Self:
         return self
