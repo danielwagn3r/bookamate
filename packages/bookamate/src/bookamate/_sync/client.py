@@ -7,7 +7,7 @@ docstrings true for both variants: unasync leaves strings alone.
 """
 
 from types import TracebackType
-from typing import Any, Self
+from typing import Self, TypedDict
 
 import httpx
 from pydantic import SecretStr
@@ -19,20 +19,39 @@ from bookamate._sync.resources.accounts import Accounts
 from bookamate._sync.resources.settings import Settings
 
 
+class _Arguments(TypedDict, total=False):
+    """The settings passed to the constructor; the rest come from the environment."""
+
+    username: str
+    api_key: SecretStr
+    base_url: str
+    subdomain: str
+
+
 class AccountClient:
     """The resources of one Account, under ``/<country>/<year>/`` (ADR 0009).
 
     Get one from ``client.account(country, year)``.
     """
 
-    def __init__(self, transport: Transport, country: str, year: int) -> None:
-        self.country = _web.normalize_country(country)
+    def __init__(
+        self, transport: Transport, country: str, year: int, subdomain: str | None
+    ) -> None:
+        self._pages = _web.AccountPages(subdomain, _web.normalize_country(country), year)
+        self.country = self._pages.country
         """The Account's Country Code, e.g. ``"at"``."""
         self.year = year
         """The Account's year."""
-        prefix = f"{self.country}/{year}/"
-        self.settings = Settings(transport, prefix)
+        self.settings = Settings(transport, self._pages)
         """The Account's Settings (Grundeinstellungen)."""
+
+    def web_url(self) -> str:
+        """The address of the Account's dashboard in the web UI.
+
+        Raises:
+            RuntimeError: If the client has no Subdomain.
+        """
+        return self._pages.url("dashboard/")
 
     def __repr__(self) -> str:
         return f"{type(self).__name__}(country={self.country!r}, year={self.year!r})"
@@ -68,8 +87,8 @@ class Client:
             base_url: The API root, before the country and year segments. Point it
                 at ``bookamate-mock`` in tests and manual trials.
             subdomain: The user's Subdomain, ``<subdomain>`` in
-                ``https://<subdomain>.bookamat.com/``. The API doesn't use it; it is
-                needed only for ``web_url()``.
+                ``https://<subdomain>.bookamat.com/``. The API doesn't use it; only
+                links into the web UI (``web_url()``) need it.
             http_client: An httpx client to send requests with, for custom
                 transports or timeouts. It stays the caller's: the client neither
                 changes its base URL or headers nor closes it.
@@ -78,17 +97,23 @@ class Client:
             RuntimeError: If the username or API key is neither passed nor set.
             ValueError: If a passed value is empty or invalid.
         """
-        given: dict[str, Any] = {
-            "username": username,
-            "api_key": None if api_key is None else SecretStr(api_key),
-            "base_url": base_url,
-            "subdomain": subdomain,
-        }
         # Only what was passed: a None would override the environment variable.
-        settings = BookamateSettings(**{n: v for n, v in given.items() if v is not None})
+        given: _Arguments = {}
+        if username is not None:
+            given["username"] = username
+        if api_key is not None:
+            given["api_key"] = SecretStr(api_key)
+        if base_url is not None:
+            given["base_url"] = base_url
+        if subdomain is not None:
+            given["subdomain"] = subdomain
+        settings = BookamateSettings(**given)
+        missing = [name for name in ("username", "api_key") if getattr(settings, name) is None]
         if settings.username is None or settings.api_key is None:
-            missing = "username" if settings.username is None else "api_key"
-            raise RuntimeError(f"no {missing}: pass {missing}= or set {env_name(missing)}")
+            raise RuntimeError(
+                "missing "
+                + " and ".join(f"{name} (pass {name}= or set {env_name(name)})" for name in missing)
+            )
         key = settings.api_key.get_secret_value()
         if not settings.username or not key:
             raise ValueError("username and api_key must not be empty")
@@ -113,22 +138,7 @@ class Client:
         Raises:
             ValueError: If ``country`` isn't a two-letter code.
         """
-        return AccountClient(self._transport, country, year)
-
-    def web_url(self, country: str, year: int, path: str = "dashboard/") -> str:
-        """Build a link into the bookamat web UI, e.g. to show the user a page.
-
-        Args:
-            country: The two-letter country code, as in API URLs (e.g. ``"at"``).
-            year: The year of the annual package.
-            path: The page within that year, relative (e.g. ``"dashboard/"``).
-
-        Raises:
-            RuntimeError: If the client has no Subdomain.
-        """
-        if self.subdomain is None:
-            raise RuntimeError(f"no subdomain set; pass subdomain= or set {env_name('subdomain')}")
-        return _web.web_url(self.subdomain, country, year, path)
+        return AccountClient(self._transport, country, year, self.subdomain)
 
     def __repr__(self) -> str:
         # Never include the API key (CWE-532).

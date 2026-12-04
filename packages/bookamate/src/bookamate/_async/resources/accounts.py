@@ -9,5 +9,7 @@ from bookamate.models import Account
 
 
 class Accounts(ReadableResource[Account]):
+    """The user's Accounts, their active annual packages."""
+
     def __init__(self, transport: Transport) -> None:
         super().__init__(transport, "user/accounts/", Account)

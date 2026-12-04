@@ -9,6 +9,8 @@ from pydantic import BaseModel, ConfigDict
 
 
 class Response(BaseModel):
+    """A model of what bookamat answers; parsed tolerantly, immutable."""
+
     # The JSON schema describes what a model serializes to, computed fields included,
     # e.g. for the MCP server's advertised output schemas.
     model_config = ConfigDict(

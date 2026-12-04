@@ -1,5 +1,4 @@
-"""Settings: the user's default configuration per Account (upstream ``user.txt``,
-"Grundeinstellungen")."""
+"""Settings: the user's default configuration per Account (upstream ``user.txt``)."""
 
 from decimal import Decimal
 

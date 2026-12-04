@@ -38,8 +38,10 @@ ASYNC_WORDING = re.compile(
 
 
 def generate(target: Path) -> None:
-    """Write the sync variant of every module in ``_async/``, subpackages included, to
-    ``target``."""
+    """Write the sync variant of every module in ``_async/`` to ``target``.
+
+    Subpackages are included.
+    """
     target.mkdir(parents=True, exist_ok=True)
     for stale in target.rglob("*.py"):
         stale.unlink()

@@ -93,32 +93,6 @@ def test_repr_leaves_out_the_api_key(client_class: type[AsyncClient | Client]) -
 
 
 @pytest.mark.parametrize("client_class", VARIANTS)
-def test_web_url_links_into_the_subdomains_web_ui(
-    client_class: type[AsyncClient | Client],
-) -> None:
-    client = client_class(username="dev", api_key="dummy", subdomain="example")
-
-    assert client.web_url("at", 2026) == "https://example.bookamat.com/at/2026/dashboard/"
-
-
-@pytest.mark.parametrize("client_class", VARIANTS)
-def test_web_url_takes_a_page_path(client_class: type[AsyncClient | Client]) -> None:
-    client = client_class(username="dev", api_key="dummy", subdomain="Example")
-
-    assert (
-        client.web_url("AT", 2026, "/bookings/") == "https://example.bookamat.com/at/2026/bookings/"
-    )
-
-
-@pytest.mark.parametrize("client_class", VARIANTS)
-def test_web_url_needs_a_subdomain(client_class: type[AsyncClient | Client]) -> None:
-    client = client_class(username="dev", api_key="dummy")
-
-    with pytest.raises(RuntimeError, match="BOOKAMATE_SUBDOMAIN"):
-        client.web_url("at", 2026)
-
-
-@pytest.mark.parametrize("client_class", VARIANTS)
 @pytest.mark.parametrize("subdomain", ["evil.com/x", "a.b", "-example", "exa mple"])
 def test_rejects_a_subdomain_that_is_not_a_dns_label(
     client_class: type[AsyncClient | Client], subdomain: str
@@ -128,13 +102,13 @@ def test_rejects_a_subdomain_that_is_not_a_dns_label(
 
 
 @pytest.mark.parametrize("client_class", VARIANTS)
-def test_web_url_rejects_a_country_that_is_not_a_code(
+def test_account_rejects_a_country_that_is_not_a_code(
     client_class: type[AsyncClient | Client],
 ) -> None:
-    client = client_class(username="dev", api_key="dummy", subdomain="example")
+    client = client_class(username="dev", api_key="dummy")
 
     with pytest.raises(ValueError, match="two-letter"):
-        client.web_url("at/../x", 2026)
+        client.account("at/../x", 2026)
 
 
 @pytest.mark.parametrize("client_class", VARIANTS)
@@ -157,3 +131,9 @@ def test_leaves_the_subdomain_unset(
     client = client_class()
 
     assert client.subdomain is None
+
+
+@pytest.mark.parametrize("client_class", VARIANTS)
+def test_names_every_missing_variable(client_class: type[AsyncClient | Client]) -> None:
+    with pytest.raises(RuntimeError, match=r"BOOKAMATE_USERNAME.*BOOKAMATE_API_KEY"):
+        client_class()

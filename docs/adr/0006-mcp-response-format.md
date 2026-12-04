@@ -6,6 +6,8 @@ decision-makers: Daniel Wagner
 
 # MCP Response Format: Context and Data Separation
 
+Extended by [ADR 0012](0012-mcp-read-tools.md), which also renames `context.account` to `context.subdomain`.
+
 ## Context and Problem Statement
 
 All bookamate MCP tools that operate on year/country-specific resources need to expose which parameters they used, while keeping the payload clean and consistent. This allows clients to inspect the context (for web UI links, debugging) without parsing the data.

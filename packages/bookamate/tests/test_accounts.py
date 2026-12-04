@@ -98,13 +98,3 @@ async def test_accounts_get_of_an_unknown_id_raises_api_404(client: AsyncClient 
         await call(client.accounts.get(999_999))
 
     assert raised.value.code == "api:404"
-
-
-def test_models_are_importable_from_bookamate_models() -> None:
-    from bookamate.models import Account, ListResponse, Setting
-
-    assert {Account.__name__, ListResponse.__name__, Setting.__name__} == {
-        "Account",
-        "ListResponse",
-        "Setting",
-    }

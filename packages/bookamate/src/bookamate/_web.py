@@ -2,10 +2,14 @@
 
 The web UI lives under the user's Subdomain, e.g.
 ``https://<subdomain>.bookamat.com/at/2026/dashboard/``. The API doesn't expose
-it, so it is configured alongside the credentials.
+it, so it is configured alongside the credentials. Links go to the pages listed in
+docs/bookamat-api/web-ui.md, never to a path the caller makes up (ADR 0013).
 """
 
 import re
+from dataclasses import dataclass
+
+from bookamate._settings import env_name
 
 # One DNS label: what bookamat can put in front of ``.bookamat.com``. Checked so a
 # configured value can't turn a link into one to another host.
@@ -34,14 +38,39 @@ def normalize_country(country: str) -> str:
     return normalized
 
 
-def web_url(subdomain: str, country: str, year: int, path: str = "dashboard/") -> str:
-    """Build a link into the web UI under ``subdomain`` for one country and year.
+@dataclass(frozen=True)
+class AccountPages:
+    """Where one Account's pages live in the web UI (docs/bookamat-api/web-ui.md)."""
 
-    Args:
-        subdomain: The user's Subdomain, already normalized.
-        country: The two-letter country code, as in API URLs (e.g. ``"at"``).
-        year: The year of the annual package.
-        path: The page within that year, relative (e.g. ``"dashboard/"``).
-    """
-    country = normalize_country(country)
-    return f"https://{subdomain}.bookamat.com/{country}/{year}/{path.lstrip('/')}"
+    subdomain: str | None
+    """The user's Subdomain, normalized; ``None`` if none is configured."""
+    country: str
+    """The Account's Country Code, normalized."""
+    year: int
+    """The Account's year."""
+
+    def url(self, page: str) -> str:
+        """The address of ``page``, relative to the Account (e.g. ``"dashboard/"``).
+
+        Raises:
+            RuntimeError: If no Subdomain is configured.
+        """
+        if self.subdomain is None:
+            raise RuntimeError(f"no subdomain set; pass subdomain= or set {env_name('subdomain')}")
+        return f"https://{self.subdomain}.bookamat.com/{self.country}/{self.year}/{page}"
+
+
+class ListPage:
+    """The capability of a resource whose items have a list page in the web UI."""
+
+    def __init__(self, pages: AccountPages, path: str) -> None:
+        self._pages = pages
+        self._web_path = path
+
+    def web_url(self) -> str:
+        """The address of the web UI page that lists the items.
+
+        Raises:
+            RuntimeError: If no Subdomain is configured.
+        """
+        return self._pages.url(self._web_path)

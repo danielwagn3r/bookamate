@@ -33,6 +33,7 @@ from typing import Any, Literal, Union, cast, get_args, get_origin
 from annotated_types import MaxLen
 from bookamate import Client
 from bookamate._sync._resource import ReadableResource
+from bookamate.models._base import Response
 from pydantic import BaseModel
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -42,7 +43,7 @@ PACKAGE_PREFIX = re.compile(r"^[a-z]{2}/\d{4}/")
 type Shape = Any
 
 
-def resources() -> list[ReadableResource[Any]]:
+def resources() -> list[ReadableResource[Response]]:
     """Every resource on the client and on the Account view, found by type."""
     client = Client(username="check", api_key="check", base_url="http://localhost/")
     try:

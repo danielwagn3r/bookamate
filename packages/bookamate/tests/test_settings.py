@@ -59,10 +59,3 @@ async def test_settings_get_returns_one_setting_by_id(client: AsyncClient | Clie
     setting = await call(client.account("at", 2025).settings.get(101))
 
     assert (setting.id, setting.accounting_method) == (101, "cash")
-
-
-def test_account_rejects_a_country_that_is_not_a_code() -> None:
-    client = AsyncClient(username="dev", api_key="dummy")
-
-    with pytest.raises(ValueError, match="two-letter"):
-        client.account("at/../x", 2026)

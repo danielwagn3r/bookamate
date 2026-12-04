@@ -175,8 +175,10 @@ def create_app() -> FastAPI:
 
 
 def _detail(items: list[dict[str, Any]], id: int) -> Response:
-    """One item by id; an unknown id answers 404 without a body (basics.txt,
-    "Statuscodes", documents none)."""
+    """One item by id, or 404 for an unknown id.
+
+    The 404 has no body: basics.txt, "Statuscodes", documents none.
+    """
     for item in items:
         if item["id"] == id:
             return JSONResponse(item)
