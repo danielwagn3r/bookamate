@@ -6,6 +6,8 @@ decision-makers: Daniel Wagner
 
 # Tests run against a local mock bookamat server
 
+Refined by [ADR 0008](0008-test-doubles-for-the-client-in-unit-tests.md): test doubles for the client in unit tests of internal components.
+
 ## Context and Problem Statement
 
 No test, CI job or other automation calls the live bookamat API: bookamat has no test environment and the account is audited.
