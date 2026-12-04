@@ -34,6 +34,10 @@ A user's default configuration for a package, including tax and deductibility de
 **User Account**:
 The list of packages a user has access to, returned by /user/accounts/.
 
+**Subdomain**:
+The user's own name in bookamat's web address, `<subdomain>.bookamat.com`, under which the web UI shows their Accounts. The API doesn't use it.
+_Avoid_: account, account name
+
 ### Publishing
 
 **MCP Registry**:
