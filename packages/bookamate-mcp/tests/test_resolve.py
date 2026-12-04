@@ -1,7 +1,8 @@
 """Choosing the Account a per-package tool works on (GLOSSARY.md: Default Year, Default Country)."""
 
 import pytest
-from bookamate import Account, BookamatError
+from bookamate import BookamatError
+from bookamate.models import Account
 
 from bookamate_mcp._resolve import resolve_account
 

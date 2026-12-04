@@ -13,13 +13,36 @@ import httpx
 from pydantic import SecretStr
 
 from bookamate import _web
-from bookamate._errors import raise_for_status
-from bookamate._models import Account, ListResponse, Setting
 from bookamate._settings import BookamateSettings, env_name
+from bookamate._sync._transport import Transport
+from bookamate._sync.resources.accounts import Accounts
+from bookamate._sync.resources.settings import Settings
+
+
+class AccountClient:
+    """The resources of one Account, under ``/<country>/<year>/`` (ADR 0009).
+
+    Get one from ``client.account(country, year)``.
+    """
+
+    def __init__(self, transport: Transport, country: str, year: int) -> None:
+        self.country = _web.normalize_country(country)
+        """The Account's Country Code, e.g. ``"at"``."""
+        self.year = year
+        """The Account's year."""
+        prefix = f"{self.country}/{year}/"
+        self.settings = Settings(transport, prefix)
+        """The Account's Settings (Grundeinstellungen)."""
+
+    def __repr__(self) -> str:
+        return f"{type(self).__name__}(country={self.country!r}, year={self.year!r})"
 
 
 class Client:
     """Talks to bookamat over HTTP with a user's username and personal API key.
+
+    User-level resources hang off the client (``client.accounts``); everything under
+    an Account is reached through ``client.account(country, year)``.
 
     Use it as a context manager, or close it when done.
     """
@@ -73,10 +96,24 @@ class Client:
         self.subdomain = (
             None if settings.subdomain is None else _web.normalize_subdomain(settings.subdomain)
         )
-        self._api_root = self.base_url if self.base_url.endswith("/") else f"{self.base_url}/"
-        self._auth_headers = {"Authorization": f"ApiKey {settings.username}:{key}"}
-        self._owns_http_client = http_client is None
-        self._http = http_client or httpx.Client()
+        self._transport = Transport(
+            self.base_url, {"Authorization": f"ApiKey {settings.username}:{key}"}, http_client
+        )
+        self.accounts = Accounts(self._transport)
+        """The user's Accounts, their active annual packages."""
+
+    def account(self, country: str, year: int) -> AccountClient:
+        """Return the resources of the Account for ``country`` and ``year``.
+
+        Args:
+            country: The Account's Country Code, as in ``Account.country_code``
+                (e.g. ``"at"``).
+            year: The Account's year.
+
+        Raises:
+            ValueError: If ``country`` isn't a two-letter code.
+        """
+        return AccountClient(self._transport, country, year)
 
     def web_url(self, country: str, year: int, path: str = "dashboard/") -> str:
         """Build a link into the bookamat web UI, e.g. to show the user a page.
@@ -93,49 +130,13 @@ class Client:
             raise RuntimeError(f"no subdomain set; pass subdomain= or set {env_name('subdomain')}")
         return _web.web_url(self.subdomain, country, year, path)
 
-    def list_accounts(self) -> ListResponse[Account]:
-        """List the user's active packages (Accounts), one per country and year.
-
-        Unlike every other resource, ``/user/accounts/`` has no ``<country>/<year>/``
-        prefix. Returns the first page only.
-
-        Raises:
-            BookamatError: If bookamat answers with an error status (``api:<status>``).
-        """
-        response = raise_for_status(self._request("GET", "user/accounts/"))
-        return ListResponse[Account].model_validate_json(response.content)
-
-    def list_settings(self, country: str, year: int) -> ListResponse[Setting]:
-        """List the user's default configuration (Settings) for one package.
-
-        Args:
-            country: The package's Country Code, as in ``Account.country_code``
-                (e.g. ``"at"``).
-            year: The package's year.
-
-        Returns:
-            The first page of the package's Settings; the upstream example has one.
-
-        Raises:
-            BookamatError: If bookamat answers with an error status (``api:<status>``),
-                e.g. ``api:403`` for a year bookamat offers but the user has no
-                package for, ``api:404`` for a year it doesn't offer.
-        """
-        response = raise_for_status(self._request("GET", f"{country}/{year}/user/settings/"))
-        return ListResponse[Setting].model_validate_json(response.content)
-
-    def _request(self, method: str, path: str) -> httpx.Response:
-        """Send to ``path``, relative to the API root, with the user's credentials."""
-        return self._http.request(method, self._api_root + path, headers=self._auth_headers)
-
     def __repr__(self) -> str:
         # Never include the API key (CWE-532).
         return f"{type(self).__name__}(base_url={self.base_url!r})"
 
     def close(self) -> None:
         """Close the underlying HTTP connections, unless the caller passed ``http_client``."""
-        if self._owns_http_client:
-            self._http.close()
+        self._transport.close()
 
     def __enter__(self) -> Self:
         return self

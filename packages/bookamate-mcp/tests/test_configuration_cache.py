@@ -7,7 +7,8 @@ drive the cache with a fake bookamat whose fetches wait for a gate.
 import asyncio
 
 import pytest
-from bookamate import Account, BookamatError, ListResponse, Setting
+from bookamate import BookamatError
+from bookamate.models import Account, ListResponse, Setting
 
 from bookamate_mcp._cache import ConfigurationCache
 
@@ -38,6 +39,35 @@ SETTINGS = {
 }
 
 
+class FakeAccounts:
+    def __init__(self, bookamat: FakeBookamat) -> None:
+        self._bookamat = bookamat
+
+    async def list(self) -> ListResponse[Account]:
+        self._bookamat.requests.append("accounts")
+        await self._bookamat.gate.wait()
+        if self._bookamat.error is not None:
+            error, self._bookamat.error = self._bookamat.error, None
+            raise error
+        return ListResponse[Account].model_validate(ACCOUNTS)
+
+
+class FakeSettings:
+    def __init__(self, bookamat: FakeBookamat, country: str, year: int) -> None:
+        self._bookamat = bookamat
+        self._package = f"{country}/{year}"
+
+    async def list(self) -> ListResponse[Setting]:
+        self._bookamat.requests.append(f"settings {self._package}")
+        await self._bookamat.gate.wait()
+        return ListResponse[Setting].model_validate(SETTINGS)
+
+
+class FakeAccount:
+    def __init__(self, bookamat: FakeBookamat, country: str, year: int) -> None:
+        self.settings = FakeSettings(bookamat, country, year)
+
+
 class FakeBookamat:
     """Answers like bookamat, records each request, and holds answers while ``gate`` is shut.
 
@@ -49,19 +79,10 @@ class FakeBookamat:
         self.gate = asyncio.Event()
         self.gate.set()
         self.error: BookamatError | None = None
+        self.accounts = FakeAccounts(self)
 
-    async def list_accounts(self) -> ListResponse[Account]:
-        self.requests.append("accounts")
-        await self.gate.wait()
-        if self.error is not None:
-            error, self.error = self.error, None
-            raise error
-        return ListResponse[Account].model_validate(ACCOUNTS)
-
-    async def list_settings(self, country: str, year: int) -> ListResponse[Setting]:
-        self.requests.append(f"settings {country}/{year}")
-        await self.gate.wait()
-        return ListResponse[Setting].model_validate(SETTINGS)
+    def account(self, country: str, year: int) -> FakeAccount:
+        return FakeAccount(self, country, year)
 
 
 async def settle() -> None:

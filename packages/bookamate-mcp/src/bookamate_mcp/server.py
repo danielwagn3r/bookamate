@@ -15,7 +15,8 @@ from collections.abc import AsyncGenerator, Awaitable, Callable
 from contextlib import asynccontextmanager
 from typing import Annotated, Any, TypedDict
 
-from bookamate import Account, AsyncClient, BookamatError, Setting
+from bookamate import AsyncClient, BookamatError
+from bookamate.models import Account, Setting
 from mcp.server.mcpserver import Context, MCPServer
 from mcp.types import CallToolResult, TextContent, ToolAnnotations
 

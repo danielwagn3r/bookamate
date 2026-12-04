@@ -26,27 +26,31 @@ REPLACEMENTS = {
     "_async": "_sync",
     "AsyncClient": "Client",
     "aclose": "close",
+    "AsyncAccountClient": "AccountClient",
 }
 
 # unasync rewrites code tokens only, so these can survive in docstrings and comments.
 # Whole words only: the header's "_async/" doesn't match, because "_" is a word character.
 # Keep in step with REPLACEMENTS: every async name added there belongs here too.
-ASYNC_WORDING = re.compile(r"\b(async|await|aclose|AsyncClient|__aenter__|__aexit__)\b")
+ASYNC_WORDING = re.compile(
+    r"\b(async|await|aclose|AsyncClient|AsyncAccountClient|__aenter__|__aexit__)\b"
+)
 
 
 def generate(target: Path) -> None:
-    """Write the sync variant of every module in ``_async/`` to ``target``."""
+    """Write the sync variant of every module in ``_async/``, subpackages included, to
+    ``target``."""
     target.mkdir(parents=True, exist_ok=True)
-    for stale in target.glob("*.py"):
+    for stale in target.rglob("*.py"):
         stale.unlink()
     rule = unasync.Rule(
         fromdir=str(SOURCE) + "/",
         todir=str(target) + "/",
         additional_replacements=REPLACEMENTS,
     )
-    sources = sorted(str(path) for path in SOURCE.glob("*.py"))
+    sources = sorted(str(path) for path in SOURCE.rglob("*.py"))
     unasync.unasync_files(sources, rules=[rule])  # pyright: ignore[reportUnknownMemberType]
-    for path in target.glob("*.py"):
+    for path in target.rglob("*.py"):
         path.write_text(HEADER + path.read_text())
     # Format like the rest of the code, so --check compares like with like.
     subprocess.run([sys.executable, "-m", "ruff", "format", "--quiet", str(target)], check=True)
@@ -71,8 +75,8 @@ def check() -> int:
     with tempfile.TemporaryDirectory(dir=PACKAGE) as tmp:
         fresh = Path(tmp)
         generate(fresh)
-        expected = {path.name for path in fresh.glob("*.py")}
-        actual = {path.name for path in TARGET.glob("*.py")}
+        expected = {path.relative_to(fresh).as_posix() for path in fresh.rglob("*.py")}
+        actual = {path.relative_to(TARGET).as_posix() for path in TARGET.rglob("*.py")}
         _, mismatch, errors = filecmp.cmpfiles(fresh, TARGET, sorted(expected), shallow=False)
         stale = sorted(actual - expected)
         if mismatch or errors or stale:
@@ -88,7 +92,7 @@ def check_wording() -> int:
     """Return 1 and list each line where ``_sync/`` still uses async wording."""
     hits = [
         f"  {path.relative_to(ROOT)}:{number}: {match.group()}"
-        for path in sorted(TARGET.glob("*.py"))
+        for path in sorted(TARGET.rglob("*.py"))
         for number, line in enumerate(path.read_text().splitlines(), start=1)
         for match in ASYNC_WORDING.finditer(line)
     ]

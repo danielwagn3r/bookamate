@@ -50,7 +50,7 @@ async def test_async_client_sends_its_url_and_credentials_with_each_request() ->
             http_client=http,
         )
 
-        await client.list_accounts()
+        await client.accounts.list()
 
     assert str(sent[0].url) == "https://bookamat.test/api/v1/user/accounts/"
     assert sent[0].headers["Authorization"] == "ApiKey dev:secret-key"
@@ -72,7 +72,7 @@ def test_client_sends_its_url_and_credentials_with_each_request() -> None:
             http_client=http,
         )
 
-        client.list_accounts()
+        client.accounts.list()
 
     assert str(sent[0].url) == "https://bookamat.test/api/v1/user/accounts/"
     assert sent[0].headers["Authorization"] == "ApiKey dev:secret-key"
@@ -87,7 +87,7 @@ async def test_async_client_sends_through_the_callers_http_client(
             username="dev", api_key="dummy", base_url=bookamate_mock.base_url, http_client=http
         )
 
-        accounts = await client.list_accounts()
+        accounts = await client.accounts.list()
 
     assert accounts.count == 3
 
@@ -98,7 +98,7 @@ def test_client_sends_through_the_callers_http_client(bookamate_mock: MockServer
             username="dev", api_key="dummy", base_url=bookamate_mock.base_url, http_client=http
         )
 
-        accounts = client.list_accounts()
+        accounts = client.accounts.list()
 
     assert accounts.count == 3
 
@@ -127,7 +127,7 @@ async def test_async_client_closes_the_http_client_it_created(bookamate_mock: Mo
     await client.aclose()
 
     with pytest.raises(RuntimeError, match="closed"):
-        await client.list_accounts()
+        await client.accounts.list()
 
 
 def test_client_closes_the_http_client_it_created(bookamate_mock: MockServer) -> None:
@@ -136,4 +136,4 @@ def test_client_closes_the_http_client_it_created(bookamate_mock: MockServer) ->
     client.close()
 
     with pytest.raises(RuntimeError, match="closed"):
-        client.list_accounts()
+        client.accounts.list()

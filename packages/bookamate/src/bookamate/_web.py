@@ -23,6 +23,17 @@ def normalize_subdomain(subdomain: str) -> str:
     return normalized
 
 
+def normalize_country(country: str) -> str:
+    """Return the Country Code lowercased, or raise ``ValueError`` if it isn't two letters.
+
+    Checked wherever a Country Code goes into a URL, so it can't change the path.
+    """
+    normalized = country.lower()
+    if not _COUNTRY.fullmatch(normalized):
+        raise ValueError(f"country must be a two-letter code such as 'at', not {country!r}")
+    return normalized
+
+
 def web_url(subdomain: str, country: str, year: int, path: str = "dashboard/") -> str:
     """Build a link into the web UI under ``subdomain`` for one country and year.
 
@@ -32,7 +43,5 @@ def web_url(subdomain: str, country: str, year: int, path: str = "dashboard/") -
         year: The year of the annual package.
         path: The page within that year, relative (e.g. ``"dashboard/"``).
     """
-    country = country.lower()
-    if not _COUNTRY.fullmatch(country):
-        raise ValueError(f"country must be a two-letter code such as 'at', not {country!r}")
+    country = normalize_country(country)
     return f"https://{subdomain}.bookamat.com/{country}/{year}/{path.lstrip('/')}"

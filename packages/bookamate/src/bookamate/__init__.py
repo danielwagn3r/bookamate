@@ -1,8 +1,18 @@
-"""Unofficial typed client for the bookamat API."""
+"""Unofficial typed client for the bookamat API.
 
-from bookamate._async.client import AsyncClient
+Models live in ``bookamate.models``.
+"""
+
+from bookamate._async.client import AsyncAccountClient, AsyncClient
 from bookamate._errors import BookamatError
-from bookamate._models import Account, ListResponse, Setting
-from bookamate._sync.client import Client
+from bookamate._settings import BookamateSettings
+from bookamate._sync.client import AccountClient, Client
 
-__all__ = ["Account", "AsyncClient", "BookamatError", "Client", "ListResponse", "Setting"]
+__all__ = [
+    "AccountClient",
+    "AsyncAccountClient",
+    "AsyncClient",
+    "BookamatError",
+    "BookamateSettings",
+    "Client",
+]

@@ -10,18 +10,32 @@ from collections.abc import Callable
 from dataclasses import dataclass
 from typing import Protocol
 
-from bookamate import Account, ListResponse, Setting
+from bookamate.models import Account, ListResponse, Setting
 
 TTL_SECONDS = 15 * 60
 """How long a cached answer is used before it is fetched again (ADR 0007)."""
 
 
+class AccountsSource(Protocol):
+    async def list(self) -> ListResponse[Account]: ...
+
+
+class SettingsSource(Protocol):
+    async def list(self) -> ListResponse[Setting]: ...
+
+
+class AccountSource(Protocol):
+    @property
+    def settings(self) -> SettingsSource: ...
+
+
 class ConfigurationSource(Protocol):
     """Where the cache fetches from: ``bookamate.AsyncClient``, or a fake in tests."""
 
-    async def list_accounts(self) -> ListResponse[Account]: ...
+    @property
+    def accounts(self) -> AccountsSource: ...
 
-    async def list_settings(self, country: str, year: int) -> ListResponse[Setting]: ...
+    def account(self, country: str, year: int) -> AccountSource: ...
 
 
 @dataclass(frozen=True)
@@ -50,7 +64,7 @@ class ConfigurationCache:
         async with self._lock:
             entry = self._accounts
             if entry is None or self._expired(entry):
-                entry = _Entry(await source.list_accounts(), self._clock())
+                entry = _Entry(await source.accounts.list(), self._clock())
                 self._accounts = entry
             return entry.value
 
@@ -62,7 +76,7 @@ class ConfigurationCache:
         async with self._lock:
             entry = self._settings.get(key)
             if entry is None or self._expired(entry):
-                entry = _Entry(await source.list_settings(country, year), self._clock())
+                entry = _Entry(await source.account(country, year).settings.list(), self._clock())
                 self._settings[key] = entry
             return entry.value
 

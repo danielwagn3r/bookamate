@@ -2,7 +2,8 @@
 
 from collections.abc import Sequence
 
-from bookamate import Account, BookamatError
+from bookamate import BookamatError
+from bookamate.models import Account
 
 
 def resolve_account(
