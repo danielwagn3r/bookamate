@@ -1,0 +1,55 @@
+# Bookings: our notes
+
+Notes on the upstream page `upstream/latest/bookings.txt` (Buchungen). Upstream is the reference; this file records where the live API differs from it, and what it shows where upstream says nothing. No resource of the client covers bookings yet.
+
+Behaviour that applies to every resource (trailing slash, `OPTIONS`, `Content-Type`) is in [`basics.md`](basics.md).
+
+## List
+
+- **Verified:** 2026-12-04, run by the maintainer via VS Code REST Client, `GET /api/v1/at/2026/bookings/` with valid credentials and no query parameters; a package with more bookings than one page holds. Only the structure is recorded here, no values from the response.
+
+### Pagination: page numbers, 10 per page
+
+- **Upstream:** `basics.txt`, "Pagination": lists answer `count`, `next`, `previous`, `results`; the `limit` query parameter sets the page size, at most 100. No default page size, no parameter for the page itself.
+- **Live:** without parameters a page holds 10 results. `next` is an absolute URL with a page number, `https://www.bookamat.com/api/v1/at/2026/bookings/?page=2`; `previous` is `null` on the first page.
+- **Open:** whether `limit` and `page` combine (`?limit=100&page=2`), and what a page past the end answers.
+
+### Default ordering
+
+- **Upstream:** "Sortierung": `ordering` with `id`, `title`, `date`, `date_invoice`, `date_delivery`, `create_date`, `update_date`; no default.
+- **Live:** without `ordering`, results come by `date`, ascending. Bookings on the same `date` are in neither `id` nor `document_number` order, so the order among them is unspecified. Pass `ordering` (e.g. `date,id`) wherever the order matters, such as across pages.
+
+### Field formats
+
+As upstream documents them, unless noted:
+
+- Key order differs from upstream's example; irrelevant for JSON.
+- `create_date`, `update_date`: ISO 8601 with microseconds and without a time zone, `YYYY-MM-DDTHH:MM:SS.ffffff`. Upstream's examples have no fraction (`2015-01-01T11:00:00`).
+- `date`, `date_invoice`, `date_delivery`: `YYYY-MM-DD`; `date_order` and `costcentre` can be `null`.
+- `vatin`, `country`, `description`, `country_dep`, `country_rec`: `""` when not set, not `null`. `country` can be `""` while `vatin` is set.
+- `description`: line breaks are `\r\n`.
+- Amounts (`amount`, `amount_after_tax`, `tax_value`, the `deductibility_*` fields): strings with two decimals; they can be negative (credit notes, refunds), with `tax_value` and the computed values negative as well.
+- `amount_after_tax` equals `amount` with a non-zero `tax_value` for purchase tax accounts of the reverse-charge kind ("IG Erwerb von Leistungen", "Drittland Erwerb von Leistungen"): the tax is owed by the recipient and not contained in the gross amount.
+- `bankaccount`, `costaccount`, `purchasetaxaccount`: `{id, name}`; `attachments`: `{id, name, size}` with `size` in bytes; `tags`: an empty list when none.
+
+## Write schema from OPTIONS
+
+- **Verified:** 2026-12-04, run by the maintainer via VS Code REST Client, `OPTIONS /api/v1/at/2026/bookings/` with valid credentials; the response holds no booking data. It shows `POST` only; `PUT` and `PATCH` belong to the detail URL (`/bookings/{id}/`), not yet requested.
+- **Matches upstream** ("Buchung hinzufügen"):
+  - Required: `title`, `amounts`; per amount `bankaccount`, `costaccount`, `purchasetaxaccount`, `amount`, `tax_percent`, `deductibility_tax_percent`, `deductibility_amount_percent`. `date` is optional (an open booking).
+  - Lengths: `title` 50, `vatin` 20, `description` 500.
+  - Read-only: `id`, `status`, `document_number`, `create_date`, `update_date`; per amount `group` (set by the cost account), `amount_after_tax`, `tax_value`, `deductibility_tax_value`, `deductibility_amount_value`.
+- **Beyond upstream:**
+
+  | Field | Upstream | OPTIONS |
+  | --- | --- | --- |
+  | `amount` and the computed amounts | "Dezimalzahl" | `decimal`, `max_digits 9`, `decimal_places 2`: at most 9 999 999.99 |
+  | `tax_percent`, `deductibility_tax_percent` | `"0.00"` ... `"100.00"` | `decimal`, `max_digits 5`, `decimal_places 2`; the range doesn't show (a validator) |
+  | `deductibility_amount_percent` | `"0.00"` ... `"100.00"` | `decimal`, `max_digits 9`, `decimal_places 2`, unlike the other two percentages |
+  | `country` | `basics.txt`, "Länder": the EU countries with `GB` "Vereinigtes Königreich (EU)", plus `IS`, `JP`, `CA`, `LI` for purchase tax refunds from third countries | `choice` with about 150 countries worldwide, including `AT`, `CH`, `US`, and both `GB` "Vereinigtes Königreich (EU)" and `XU` "Vereinigtes Königreich" |
+  | `country_dep`, `country_rec` | EU countries and `AT` | the same worldwide list as `country`. Whether a `POST` rejects a non-EU value isn't visible here |
+  | `tags` | set through their own endpoint (`tags_bookings.txt`) | `read_only` on the booking: a `POST` can't set tags |
+  | `costcentre`, `bankaccount`, `costaccount`, `purchasetaxaccount`, `foreign_business_base` | an id, "Ganzzahl" | `"type": "field"`, DRF's generic type for related fields; the id itself isn't described |
+  | Max. 10 amounts per booking | stated | not visible (a validator) |
+
+- **Open:** whether bookamat enforces the upstream country lists on `POST` beyond the choices; what the detail URL's `OPTIONS` shows for `PUT` and `PATCH`.

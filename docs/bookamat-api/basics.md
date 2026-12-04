@@ -56,3 +56,66 @@ Notes on the upstream page `upstream/latest/basics.txt` (authentication, status 
 - **Verified:** 2026-12-03, run by the maintainer via VS Code REST Client, with valid credentials; response headers only. Only on `user/accounts/`; other resources probably answer the same.
 - **Reading:** without validators there are no conditional requests (`If-None-Match`, `If-Modified-Since`, `304`), and a `HEAD` can't tell whether data changed. bookamat neither sets a lifetime nor forbids keeping a response, so how long the MCP server caches is our decision (ADR 0005). The remaining request budget isn't visible before a `429`.
 - **In the client and `bookamate-mock`:** nothing to change; neither reads or sends these headers.
+
+### URLs without the trailing slash: 301 to the slashed URL
+
+- **Upstream:** writes every path with a trailing slash ("Liste/Detail": `/preferences/bankaccounts/`, `/preferences/bankaccounts/{id}/`) and says nothing about a path without one.
+- **Live:** a path without the trailing slash is not served; bookamat redirects to the same path with it:
+
+  | Request | Status | Headers | Body |
+  | --- | --- | --- | --- |
+  | `OPTIONS /api/v1/at/2026/bookings` | `301 Moved Permanently` | `Location: /api/v1/at/2026/bookings/` (a path, no host), `Content-Type: text/html; charset=utf-8` | empty |
+
+- **Verified:** 2026-12-04, run by the maintainer via VS Code REST Client with `# @no-redirect`, with valid credentials. Only on the bookings list; an earlier `GET` of the same slashless URL showed `200` because REST Client follows redirects by default. Other resources probably answer the same (Django's `APPEND_SLASH`).
+- **Reading:** the redirect costs a request, and a client that follows a `301` for a `POST` usually repeats it as a `GET`, without the body. A write to a slashless URL would then turn into a read of the list.
+- **In the client:** every path ends with `/`, and httpx doesn't follow redirects, so a slashless path would surface as an error instead of a silent `GET`. Keep both for the write operations.
+- **In `bookamate-mock`:** FastAPI redirects too, but with `307 Temporary Redirect` and an absolute `Location` (`http://<host>/api/v1/...`).
+
+### OPTIONS: Django REST Framework metadata with the write schema
+
+- **Upstream:** mentions neither `OPTIONS` nor `HEAD`; `general.txt` names GET, POST, PUT, PATCH and DELETE.
+- **Live:** `OPTIONS` answers `200` with Django REST Framework's standard metadata, and `Allow` lists `OPTIONS` and `HEAD` besides the documented methods:
+
+  | Request | `Allow` | Body |
+  | --- | --- | --- |
+  | `OPTIONS /api/v1/user/accounts/` | `GET, HEAD, OPTIONS` | `name` ("User Account"), `description`, `renders`, `parses`; no `actions`, since the URL allows no write method |
+  | `OPTIONS /api/v1/at/2026/user/settings/` | `GET, HEAD, OPTIONS` | the same keys, `name` "User Settings List"; no `actions` |
+  | `OPTIONS /api/v1/at/2026/bookings/` | `GET, POST, HEAD, OPTIONS` | the same keys, plus `actions` with the `POST` schema |
+
+  The shape:
+
+  ```text
+  {
+    "name": "<view name>",          e.g. "Booking List"
+    "description": "",
+    "renders": ["application/json"],
+    "parses": ["application/json"],
+    "actions": {
+      "POST": {
+        "<field>": {
+          "type": ...,               integer, string, date, datetime, decimal, choice,
+                                     "field" (related objects, lists), "nested object"
+          "required": bool,
+          "read_only": bool,
+          "label": "...",            German or English, mixed
+          optional: "max_length", "max_digits", "decimal_places", "help_text",
+                    "choices": [{"value", "display_name"}],
+                    "child" (list items), "children" (fields of a nested object)
+        }
+      }
+    }
+  }
+  ```
+
+  `actions` lists only the write methods the URL allows (a list URL: `POST`; a read-only one has no `actions` key at all); validators beyond length and digits (value ranges, list sizes, cross-field rules) don't appear.
+- **Verified:** 2026-12-04, run by the maintainer via VS Code REST Client, `OPTIONS` on all three URLs with valid credentials. The bookings fields it lists are in [`bookings.md`](bookings.md#write-schema-from-options).
+- **Reading:** a resource's `OPTIONS` answer is the most precise source for its write fields; request it before building a resource's write operations, and record what it shows in the resource's notes.
+- **In the client and `bookamate-mcp`:** nothing sends `OPTIONS`.
+- **In `bookamate-mock`:** no `OPTIONS` routes; it answers `405`.
+
+### Content-Type without charset
+
+- **Upstream:** every response example shows `Content-Type: application/json; charset=utf-8`.
+- **Live:** JSON responses carry `Content-Type: application/json`, without `charset`.
+- **Verified:** 2026-12-04, run by the maintainer via VS Code REST Client: `GET` and `OPTIONS` on the bookings list, `OPTIONS` on `user/accounts/` and `user/settings/`.
+- **In the client and `bookamate-mock`:** nothing to change. JSON is UTF-8 by definition and httpx decodes it so; the mock already sends `application/json`.
