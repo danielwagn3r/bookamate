@@ -60,9 +60,9 @@ Credentials live in one `.env` file in the repo root, which is gitignored; start
 ```dotenv
 BOOKAMATE_USERNAME=your-username
 BOOKAMATE_API_KEY=your-api-key
-# Optional: your web UI subdomain, as in https://your-account.bookamat.com/, for links
+# Optional: your Subdomain, as in https://your-subdomain.bookamat.com/, for links
 # into the web UI. The API doesn't expose it.
-BOOKAMATE_ACCOUNT=your-account
+BOOKAMATE_SUBDOMAIN=your-subdomain
 
 # Optional; defaults to https://www.bookamat.com/api/v1/
 # BOOKAMATE_BASE_URL=
@@ -89,7 +89,7 @@ Define the REST Client environments in your VS Code user settings (or `.vscode/s
     "base_url": "https://www.bookamat.com/api/v1",
     "username_key": "BOOKAMATE_USERNAME",
     "api_key_key": "BOOKAMATE_API_KEY",
-    "account_name_key": "BOOKAMATE_ACCOUNT"
+    "subdomain_key": "BOOKAMATE_SUBDOMAIN"
   },
   "mock": {
     "base_url": "http://127.0.0.1:8000/api/v1",

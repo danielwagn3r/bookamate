@@ -32,6 +32,7 @@ Chosen option: "per resource for bookings, inventories and attachments; one look
 * **Paging:** list tools take `limit` (default 25, max. 100) and `page`.
 * **Filters:** upstream filters and `ordering` as typed parameters.
 * **Response (extends ADR 0006):** `context` gains `count`, `page`, `next_page`, `previous_page`, and, for cached answers, `cached_at` and `stale`.
+* **`context.account` becomes `context.subdomain`** (ADR 0006's field, renamed with the glossary term **Subdomain**; "Account" means only the annual package). It follows `BOOKAMATE_SUBDOMAIN`.
 
 ### Consequences
 

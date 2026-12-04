@@ -6,22 +6,16 @@
 docstrings true for both variants: unasync leaves strings alone.
 """
 
-import os
 from types import TracebackType
-from typing import Self
+from typing import Any, Self
 
 import httpx
+from pydantic import SecretStr
 
 from bookamate import _web
-from bookamate._config import (
-    DEFAULT_BASE_URL,
-    ENV_ACCOUNT,
-    ENV_API_KEY,
-    ENV_BASE_URL,
-    ENV_USERNAME,
-)
 from bookamate._errors import raise_for_status
 from bookamate._models import Account, ListResponse, Setting
+from bookamate._settings import BookamateSettings, env_name
 
 
 class Client:
@@ -33,51 +27,56 @@ class Client:
     def __init__(
         self,
         *,
-        username: str,
-        api_key: str,
-        base_url: str = DEFAULT_BASE_URL,
-        account: str | None = None,
+        username: str | None = None,
+        api_key: str | None = None,
+        base_url: str | None = None,
+        subdomain: str | None = None,
         http_client: httpx.Client | None = None,
     ) -> None:
         """Create a client.
+
+        Every argument left out is taken from its ``BOOKAMATE_*`` environment variable
+        (``BOOKAMATE_USERNAME``, ``BOOKAMATE_API_KEY``, ``BOOKAMATE_BASE_URL``,
+        ``BOOKAMATE_SUBDOMAIN``), then from its default. No ``.env`` file is read.
 
         Args:
             username: The bookamat username.
             api_key: The user's personal API key, found under "Mein Account".
             base_url: The API root, before the country and year segments. Point it
                 at ``bookamate-mock`` in tests and manual trials.
-            account: The account's subdomain in the web UI, ``<account>`` in
-                ``https://<account>.bookamat.com/``. The API doesn't expose it;
-                it is needed only for ``web_url()``.
+            subdomain: The user's Subdomain, ``<subdomain>`` in
+                ``https://<subdomain>.bookamat.com/``. The API doesn't use it; it is
+                needed only for ``web_url()``.
             http_client: An httpx client to send requests with, for custom
                 transports or timeouts. It stays the caller's: the client neither
                 changes its base URL or headers nor closes it.
+
+        Raises:
+            RuntimeError: If the username or API key is neither passed nor set.
+            ValueError: If a passed value is empty or invalid.
         """
-        if not username or not api_key:
+        given: dict[str, Any] = {
+            "username": username,
+            "api_key": None if api_key is None else SecretStr(api_key),
+            "base_url": base_url,
+            "subdomain": subdomain,
+        }
+        # Only what was passed: a None would override the environment variable.
+        settings = BookamateSettings(**{n: v for n, v in given.items() if v is not None})
+        if settings.username is None or settings.api_key is None:
+            missing = "username" if settings.username is None else "api_key"
+            raise RuntimeError(f"no {missing}: pass {missing}= or set {env_name(missing)}")
+        key = settings.api_key.get_secret_value()
+        if not settings.username or not key:
             raise ValueError("username and api_key must not be empty")
-        self.base_url = base_url
-        self.account = None if account is None else _web.normalize_account(account)
-        self._api_root = base_url if base_url.endswith("/") else f"{base_url}/"
-        self._auth_headers = {"Authorization": f"ApiKey {username}:{api_key}"}
+        self.base_url = settings.base_url
+        self.subdomain = (
+            None if settings.subdomain is None else _web.normalize_subdomain(settings.subdomain)
+        )
+        self._api_root = self.base_url if self.base_url.endswith("/") else f"{self.base_url}/"
+        self._auth_headers = {"Authorization": f"ApiKey {settings.username}:{key}"}
         self._owns_http_client = http_client is None
         self._http = http_client or httpx.Client()
-
-    @classmethod
-    def from_env(cls) -> Self:
-        """Create a client from the ``BOOKAMATE_*`` environment variables.
-
-        Reads ``BOOKAMATE_USERNAME``, ``BOOKAMATE_API_KEY`` and, if set,
-        ``BOOKAMATE_BASE_URL`` and ``BOOKAMATE_ACCOUNT`` from the process
-        environment; never a ``.env`` file.
-        """
-        try:
-            username = os.environ[ENV_USERNAME]
-            api_key = os.environ[ENV_API_KEY]
-        except KeyError as missing:
-            raise RuntimeError(f"environment variable {missing.args[0]} is not set") from None
-        base_url = os.environ.get(ENV_BASE_URL) or DEFAULT_BASE_URL
-        account = os.environ.get(ENV_ACCOUNT) or None
-        return cls(username=username, api_key=api_key, base_url=base_url, account=account)
 
     def web_url(self, country: str, year: int, path: str = "dashboard/") -> str:
         """Build a link into the bookamat web UI, e.g. to show the user a page.
@@ -88,11 +87,11 @@ class Client:
             path: The page within that year, relative (e.g. ``"dashboard/"``).
 
         Raises:
-            RuntimeError: If the client has no ``account``.
+            RuntimeError: If the client has no Subdomain.
         """
-        if self.account is None:
-            raise RuntimeError(f"no account set; pass account= or set {ENV_ACCOUNT}")
-        return _web.web_url(self.account, country, year, path)
+        if self.subdomain is None:
+            raise RuntimeError(f"no subdomain set; pass subdomain= or set {env_name('subdomain')}")
+        return _web.web_url(self.subdomain, country, year, path)
 
     def list_accounts(self) -> ListResponse[Account]:
         """List the user's active packages (Accounts), one per country and year.

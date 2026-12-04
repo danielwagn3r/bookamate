@@ -60,7 +60,7 @@ class AccountsResult(TypedDict):
 class PackageContext(TypedDict):
     """The package a per-package tool worked on (ADR 0006)."""
 
-    account: str | None
+    subdomain: str | None
     country: str
     year: int
 
@@ -94,7 +94,7 @@ async def run(build: Callable[[AsyncClient], Awaitable[dict[str, Any]]]) -> Call
     would get the SDK's "Error executing tool" prefix.
     """
     try:
-        async with AsyncClient.from_env() as client:
+        async with AsyncClient() as client:
             structured = await build(client)
     except BookamatError as error:
         return tool_error(error)
@@ -151,7 +151,7 @@ async def list_user_settings(
         results = [setting.model_dump(mode="json") for setting in settings.results]
         return {
             "context": {
-                "account": client.account,
+                "subdomain": client.subdomain,
                 "country": account.country_code,
                 "year": account.year,
             },
