@@ -1,0 +1,21 @@
+# Needs a REST Client environment (live or mock) in your VS Code settings and the root .env:
+# README.md, "Credentials during development".
+
+@username = {{$dotenv %username_key}}
+@apikey = {{$dotenv %api_key_key}}
+@account_name = {{$dotenv %account_name_key}}
+@web_url = https://{{account_name}}.bookamat.com/{{country}}/{{year}}
+@pkg = {{base_url}}/{{country}}/{{year}}
+
+
+### 
+# @name 
+GET {{base_url}}/at/2026/bookings/
+Authorization: ApiKey {{username}}:{{apikey}}
+Accept: application/json
+
+### 
+# @name 
+OPTIONS {{base_url}}/at/2026/bookings/
+Authorization: ApiKey {{username}}:{{apikey}}
+Accept: application/json
