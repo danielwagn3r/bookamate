@@ -1,5 +1,7 @@
 # The async core is the source for the generated sync client (scripts/generate_sync.py),
 # so it must not use APIs that have no sync counterpart after unasync's rewrite.
+# A primitive that needs one (e.g. the request lock) lives outside _async/ as an
+# Async* name and its sync twin, renamed by REPLACEMENTS in generate_sync.py: see _locks.py.
 extend = "../../../pyproject.toml"
 
 [lint.flake8-tidy-imports.banned-api]

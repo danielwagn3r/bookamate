@@ -39,7 +39,8 @@ async def test_account_country_code_comes_from_its_url(client: AsyncClient | Cli
 async def test_too_many_requests_raises_api_429_with_bookamats_detail(
     client: AsyncClient | Client, bookamate_mock: MockServer
 ) -> None:
-    bookamate_mock.state.fail_next(429, {"detail": PARALLEL}, headers={"Retry-After": "1"})
+    # A wait beyond the retry budget (ADR 0010) is raised at once.
+    bookamate_mock.state.fail_next(429, {"detail": PARALLEL}, headers={"Retry-After": "3600"})
 
     with pytest.raises(BookamatError) as raised:
         await call(client.accounts.list())

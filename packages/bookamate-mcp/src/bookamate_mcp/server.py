@@ -107,7 +107,7 @@ async def run(build: Callable[[AsyncClient], Awaitable[dict[str, Any]]]) -> Call
 
 def tool_error(error: BookamatError) -> CallToolResult:
     """Return ``error`` as a tool execution error the model can read."""
-    lines = [f"{error.code}: {error.message}"]
+    lines = [str(error)]  # code, message and, if bookamat asked for one, the wait
     lines += [f"{field}: {text}" for field, texts in error.errors.items() for text in texts]
     return CallToolResult(content=[TextContent(type="text", text="\n".join(lines))], is_error=True)
 

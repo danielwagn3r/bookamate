@@ -1,34 +1,76 @@
 # Generated from _async/ by scripts/generate_sync.py. Do not edit.
-"""Sending requests to bookamat: the API root, credentials, errors (ADR 0009).
+"""Sending requests to bookamat: credentials, one at a time, retries, errors.
 
-Every resource reaches bookamat through one ``Transport``, so cross-cutting behaviour
-(errors now; the lock, retries and timeouts of ADR 0010 later) lives in one place.
+Every resource reaches bookamat through one ``Transport`` (ADR 0009), so the
+resilience rules of ADR 0010 apply to every request in one place.
 """
 
-import httpx
+from typing import Any
 
-from bookamate._errors import raise_for_status
+import httpx
+import stamina
+
+from bookamate._errors import BookamatError, raise_for_status
+from bookamate._locks import RequestLock
+from bookamate._retry import RetryPolicy
+from bookamate._settings import BookamateSettings
 
 
 class Transport:
     """Sends requests relative to the API root, with the user's credentials."""
 
-    def __init__(
-        self, api_root: str, auth_headers: dict[str, str], http_client: httpx.Client | None
-    ) -> None:
-        self._api_root = api_root if api_root.endswith("/") else f"{api_root}/"
-        self._auth_headers = auth_headers
+    def __init__(self, settings: BookamateSettings, http_client: httpx.Client | None) -> None:
+        base_url = settings.base_url
+        self._api_root = base_url if base_url.endswith("/") else f"{base_url}/"
+        key = settings.api_key.get_secret_value() if settings.api_key else ""
+        self._auth_headers = {"Authorization": f"ApiKey {settings.username}:{key}"}
+        self._attempts = settings.retry_attempts
+        self._budget = settings.retry_timeout
         self._owns_http_client = http_client is None
-        self._http = http_client or httpx.Client()
+        # A caller's own HTTP client keeps its own timeouts.
+        self._http = http_client or httpx.Client(
+            timeout=httpx.Timeout(settings.read_timeout, connect=settings.connect_timeout)
+        )
+        # bookamat answers 429 to a request sent while another of the same user is in
+        # flight ("Parallele Requests"): one request at a time per client, retries
+        # included.
+        self._lock = RequestLock()
 
     def get(self, path: str) -> httpx.Response:
         """GET ``path``, relative to the API root.
 
         Raises:
-            BookamatError: If bookamat answers with an error status (``api:<status>``).
+            BookamatError: As ``request()``.
         """
-        response = self._http.request("GET", self._api_root + path, headers=self._auth_headers)
-        return raise_for_status(response)
+        return self.request("GET", path)
+
+    def request(self, method: str, path: str, *, json: Any = None) -> httpx.Response:
+        """Send one request, retried as ADR 0010 allows, and return a 2xx answer.
+
+        Raises:
+            BookamatError: ``api:<status>`` for an error answer, after any retries;
+                ``client:timeout`` or ``client:connection`` if no answer came.
+        """
+        policy = RetryPolicy(method, self._budget)
+        with self._lock:
+            try:
+                for attempt in stamina.retry_context(
+                    on=policy, attempts=self._attempts, timeout=self._budget
+                ):
+                    with attempt:
+                        response = self._http.request(
+                            method, self._api_root + path, headers=self._auth_headers, json=json
+                        )
+                        return raise_for_status(response)
+            except httpx.TimeoutException as error:
+                raise BookamatError(
+                    "client:timeout", f"no answer from bookamat in time: {error}"
+                ) from error
+            except httpx.TransportError as error:
+                raise BookamatError(
+                    "client:connection", f"could not reach bookamat: {error}"
+                ) from error
+        raise AssertionError("stamina ended without an attempt")  # pragma: no cover
 
     def close(self) -> None:
         """Close the HTTP connections, unless the caller passed its own HTTP client."""

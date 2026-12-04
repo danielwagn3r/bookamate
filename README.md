@@ -24,6 +24,12 @@ The client and the MCP server take their settings from environment variables. Wi
 | `BOOKAMATE_API_KEY` | `api_key` | required | Your personal API key, under "Mein Account" in bookamat |
 | `BOOKAMATE_BASE_URL` | `base_url` | `https://www.bookamat.com/api/v1/` | The API root; point it at `bookamate-mock` for tests |
 | `BOOKAMATE_SUBDOMAIN` | `subdomain` | none | Your Subdomain, as in `https://<subdomain>.bookamat.com/`, for links into the web UI |
+| `BOOKAMATE_RETRY_ATTEMPTS` | `retry_attempts` | `3` | Attempts per request, the first included |
+| `BOOKAMATE_RETRY_TIMEOUT` | `retry_timeout` | `30` | Seconds all attempts of one request may take |
+| `BOOKAMATE_CONNECT_TIMEOUT` | `connect_timeout` | `5` | Seconds to wait for a connection |
+| `BOOKAMATE_READ_TIMEOUT` | `read_timeout` | `30` | Seconds to wait for an answer |
+
+A client sends one request at a time, since bookamat rejects parallel requests of one user. It retries connection errors, and for reading requests also timeouts and `502`, `503` and `504`; it never resends a `POST` or `PATCH` that reached bookamat. A `429` is retried after its `Retry-After` when that fits the time left; a longer wait, e.g. a reached hourly limit, is raised at once as `api:429`, with the wait in the error (`retry_after`).
 
 Neither reads a `.env` file itself. To keep the values in one, let the tool that starts the program load it, e.g. `uv run --env-file` or `uvx --env-file`.
 
