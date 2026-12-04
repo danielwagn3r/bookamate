@@ -4,8 +4,11 @@ Choosing the package is tested in ``test_resolve.py``; these tests check the too
 end to end, against ``bookamate-mock``.
 """
 
+import json
+
 import pytest
 from mcp import Client
+from mcp.types import Tool
 
 from bookamate_mcp.server import mcp
 
@@ -98,3 +101,31 @@ async def test_list_user_settings_advertises_context_and_data_and_is_read_only()
     assert set(tool.output_schema["properties"]) == {"context", "data"}
     assert tool.annotations is not None
     assert tool.annotations.read_only_hint is True
+
+
+async def settings_tool() -> Tool:
+    async with Client(mcp) as client:
+        tools = {tool.name: tool for tool in (await client.list_tools()).tools}
+    return tools["list_user_settings"]
+
+
+@pytest.mark.anyio
+async def test_list_user_settings_describes_the_codes() -> None:
+    # user.txt, "Grundeinstellungen": the codes' meanings.
+    description = (await settings_tool()).description or ""
+
+    for meaning in ("monthly", "quarterly", "IST", "SOLL", "input tax"):
+        assert meaning in description
+
+
+@pytest.mark.anyio
+async def test_list_user_settings_output_schema_describes_each_code() -> None:
+    schema = (await settings_tool()).output_schema
+    assert schema is not None
+    fields = schema["$defs"]["Setting"]["properties"]
+    described = {name: json.dumps(field) for name, field in fields.items()}
+
+    assert "quarterly" in described["purchasetax_range"]
+    assert "quarterly" in described["ic_report_range"]
+    assert "SOLL" in described["accounting_method"]
+    assert "input tax" in described["group"]

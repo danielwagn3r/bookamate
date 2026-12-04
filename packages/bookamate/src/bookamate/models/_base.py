@@ -5,7 +5,11 @@ ignored rather than rejected, so a new upstream field doesn't break the client, 
 results keep the shape documented here.
 """
 
-from pydantic import BaseModel, ConfigDict
+from enum import StrEnum
+from typing import Any
+
+from pydantic import BaseModel, ConfigDict, GetCoreSchemaHandler
+from pydantic_core import CoreSchema
 
 
 class Response(BaseModel):
@@ -16,3 +20,23 @@ class Response(BaseModel):
     model_config = ConfigDict(
         extra="ignore", frozen=True, json_schema_mode_override="serialization"
     )
+
+
+class Choice(StrEnum):
+    """A field with a closed set of codes ("String (Auswahl)" upstream).
+
+    The members' values are bookamat's codes; the class docstring, which names each
+    code's meaning, becomes the field's description in the JSON schema. A code the
+    upstream docs don't list fails validation.
+    """
+
+    @classmethod
+    def __get_pydantic_core_schema__(
+        cls, source: type[Any], handler: GetCoreSchemaHandler
+    ) -> CoreSchema:
+        # Inline at each field instead of a shared $ref: with
+        # json_schema_mode_override="serialization", pydantic 2.14 raises a KeyError
+        # for an enum a model references twice (Setting's two reporting periods).
+        schema = handler(source)
+        schema.pop("ref", None)
+        return schema
