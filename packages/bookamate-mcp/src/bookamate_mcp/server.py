@@ -143,6 +143,12 @@ async def list_user_settings(
     ``country`` (a ``country_code`` from ``list_user_accounts``). ``context`` says
     which package was used. Cached for up to 15 minutes per package;
     ``refresh_configuration`` fetches them again sooner.
+
+    Codes in the result: ``group`` "1" input tax deductible, "2" not input tax
+    deductible (e.g. small businesses); ``purchasetax_range`` (VAT return, UVA) and
+    ``ic_report_range`` (recapitulative statement, ZM) "1" monthly, "2" quarterly;
+    ``accounting_method`` "cash" VAT due on payment (IST), "accrual" VAT due on
+    invoicing (SOLL).
     """
 
     async def build(client: AsyncClient) -> dict[str, Any]:
