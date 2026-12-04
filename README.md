@@ -14,6 +14,29 @@ Python client (`bookamate`) and local MCP server (`bookamate-mcp`) for the [book
 
 The MCP server runs only locally, over stdio, with your own bookamat username and personal API key. It talks to bookamat directly; there is no hosted version. Note that your agent's MCP client passes tool results, including booking data, to the AI provider behind it.
 
+## Settings
+
+The client and the MCP server take their settings from environment variables. With the client, an argument to `Client(...)` or `AsyncClient(...)` wins over its variable.
+
+| Variable | Argument | Default | What it is |
+| --- | --- | --- | --- |
+| `BOOKAMATE_USERNAME` | `username` | required | Your bookamat username |
+| `BOOKAMATE_API_KEY` | `api_key` | required | Your personal API key, under "Mein Account" in bookamat |
+| `BOOKAMATE_BASE_URL` | `base_url` | `https://www.bookamat.com/api/v1/` | The API root; point it at `bookamate-mock` for tests |
+| `BOOKAMATE_SUBDOMAIN` | `subdomain` | none | Your Subdomain, as in `https://<subdomain>.bookamat.com/`, for links into the web UI |
+
+Neither reads a `.env` file itself. To keep the values in one, let the tool that starts the program load it, e.g. `uv run --env-file` or `uvx --env-file`.
+
+### Registering the MCP server from PyPI
+
+Point your agent at `uvx` with the absolute path of your `.env` file, e.g. in Claude Code:
+
+```sh
+claude mcp add bookamate -- uvx --env-file /absolute/path/to/.env bookamate-mcp
+```
+
+The path must be absolute: the agent starts the server from a working directory of its own.
+
 ## Development
 
 ### Commands
@@ -33,6 +56,7 @@ Run from the repo root. Where a command needs an absolute path, replace `/path/t
 | Refresh the upstream docs mirror | `uv run python scripts/fetch_api_docs.py` | Maintainer only; then update the impact table |
 | Probe the live API, report only | `uv run --env-file .env python scripts/probe_api.py --dry-run` | Maintainer only, real account: GET, HEAD and OPTIONS on every documented path (about 130 requests), one at a time. Keeps status, headers, OPTIONS and error bodies, and only the shape of GET bodies. `--page bookings` for one upstream page, `--package at/2025` for another year |
 | Record the live probe | `uv run --env-file .env python scripts/probe_api.py` | Maintainer only; writes `docs/bookamat-api/live/<time>/` and points `latest` at it when something changed |
+| Compare the models with the live probe | `uv run python scripts/check_models.py` | Local files only: reads `docs/bookamat-api/live/latest/`; lists each difference in fields, types, read-only and max. length |
 | Start the mock server | `uv run bookamate-mock` | Prints its base URL; `--host` and `--port` change it (default `127.0.0.1:8000`) |
 | MCP Inspector against the mock | `npx @modelcontextprotocol/inspector -e BOOKAMATE_BASE_URL=http://127.0.0.1:8000/api/v1/ -e BOOKAMATE_USERNAME=dev -e BOOKAMATE_API_KEY=dummy -- uv run --directory /path/to/bookamate bookamate-mcp` | Mock running. `-e` variables go before `--`. Optional: `--protocol-era auto` before `--` (web UI only; the Inspector defaults to `legacy`) |
 | MCP Inspector against your account | `npx @modelcontextprotocol/inspector -- uv run --env-file /path/to/bookamate/.env --directory /path/to/bookamate bookamate-mcp` | Real account: read only. Optional: `--protocol-era auto` before `--` (web UI only) |

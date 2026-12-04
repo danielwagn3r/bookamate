@@ -20,6 +20,16 @@ class ReadableResource[T: Response]:
         # Parametrized at runtime, so pydantic validates the items as ``model``.
         self._list_model = ListResponse[model]
 
+    @property
+    def path(self) -> str:
+        """The resource's path relative to the API root, e.g. ``"at/2026/user/settings/"``."""
+        return self._path
+
+    @property
+    def model(self) -> type[T]:
+        """The model the resource's items are parsed into."""
+        return self._model
+
     async def list(self) -> ListResponse[T]:
         """Return the first page of the list.
 

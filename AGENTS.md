@@ -45,6 +45,7 @@ Credentials live only in the root `.env`. Reference them by variable name (`uv r
 
 - Hooks pass, and `uv run pytest` passes for every package the change touches.
 - If `_async/` changed: sync client regenerated and committed in the same commit.
+- If a model in `bookamate.models` changed or a resource was added: `uv run python scripts/check_models.py` reports no difference against the live probe, or each difference is a recorded Deviation in the resource's notes. Without probe output, say so and suggest the maintainer record one.
 - If the change departs from its issue while the PR is still open: amend the issue and say so in a comment. If it departs from a merged issue or an existing ADR: a new ADR in `docs/adr/` ("Departs from …"), linked from the PR.
 - The work is committed on a feature branch, not on `main`.
 
