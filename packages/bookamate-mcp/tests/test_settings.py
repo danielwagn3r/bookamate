@@ -24,13 +24,13 @@ SETTING_2026 = {
 
 
 @pytest.fixture
-def no_account(monkeypatch: pytest.MonkeyPatch) -> None:
-    """No ``BOOKAMATE_ACCOUNT``, whatever the developer's environment sets."""
-    monkeypatch.delenv("BOOKAMATE_ACCOUNT", raising=False)
+def no_subdomain(monkeypatch: pytest.MonkeyPatch) -> None:
+    """No ``BOOKAMATE_SUBDOMAIN``, whatever the developer's environment sets."""
+    monkeypatch.delenv("BOOKAMATE_SUBDOMAIN", raising=False)
 
 
 @pytest.mark.anyio
-@pytest.mark.usefixtures("no_account")
+@pytest.mark.usefixtures("no_subdomain")
 async def test_without_arguments_lists_the_newest_packages_settings_with_its_context(
     bookamate_mock_env: dict[str, str],
 ) -> None:
@@ -39,13 +39,13 @@ async def test_without_arguments_lists_the_newest_packages_settings_with_its_con
 
     assert not result.is_error
     assert result.structured_content == {
-        "context": {"account": None, "country": "at", "year": 2026},
+        "context": {"subdomain": None, "country": "at", "year": 2026},
         "data": {"count": 1, "settings": [SETTING_2026]},
     }
 
 
 @pytest.mark.anyio
-@pytest.mark.usefixtures("no_account")
+@pytest.mark.usefixtures("no_subdomain")
 async def test_explicit_year_and_country_choose_that_package(
     bookamate_mock_env: dict[str, str],
 ) -> None:
@@ -54,21 +54,25 @@ async def test_explicit_year_and_country_choose_that_package(
 
     assert not result.is_error
     assert result.structured_content is not None
-    assert result.structured_content["context"] == {"account": None, "country": "at", "year": 2025}
+    assert result.structured_content["context"] == {
+        "subdomain": None,
+        "country": "at",
+        "year": 2025,
+    }
     assert result.structured_content["data"]["settings"][0]["id"] == 101
 
 
 @pytest.mark.anyio
-async def test_the_configured_account_ends_up_in_the_context(
+async def test_the_configured_subdomain_ends_up_in_the_context(
     bookamate_mock_env: dict[str, str], monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    monkeypatch.setenv("BOOKAMATE_ACCOUNT", "example")
+    monkeypatch.setenv("BOOKAMATE_SUBDOMAIN", "example")
 
     async with Client(mcp) as client:
         result = await client.call_tool("list_user_settings")
 
     assert result.structured_content is not None
-    assert result.structured_content["context"]["account"] == "example"
+    assert result.structured_content["context"]["subdomain"] == "example"
 
 
 @pytest.mark.anyio

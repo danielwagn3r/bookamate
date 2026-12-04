@@ -15,7 +15,8 @@ from collections.abc import AsyncGenerator, Awaitable, Callable
 from contextlib import asynccontextmanager
 from typing import Annotated, Any, TypedDict
 
-from bookamate import Account, AsyncClient, BookamatError, Setting
+from bookamate import AsyncClient, BookamatError
+from bookamate.models import Account, Setting
 from mcp.server.mcpserver import Context, MCPServer
 from mcp.types import CallToolResult, TextContent, ToolAnnotations
 
@@ -60,7 +61,7 @@ class AccountsResult(TypedDict):
 class PackageContext(TypedDict):
     """The package a per-package tool worked on (ADR 0006)."""
 
-    account: str | None
+    subdomain: str | None
     country: str
     year: int
 
@@ -94,7 +95,7 @@ async def run(build: Callable[[AsyncClient], Awaitable[dict[str, Any]]]) -> Call
     would get the SDK's "Error executing tool" prefix.
     """
     try:
-        async with AsyncClient.from_env() as client:
+        async with AsyncClient() as client:
             structured = await build(client)
     except BookamatError as error:
         return tool_error(error)
@@ -151,7 +152,7 @@ async def list_user_settings(
         results = [setting.model_dump(mode="json") for setting in settings.results]
         return {
             "context": {
-                "account": client.account,
+                "subdomain": client.subdomain,
                 "country": account.country_code,
                 "year": account.year,
             },

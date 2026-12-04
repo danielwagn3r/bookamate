@@ -10,8 +10,8 @@ from ._variants import call
 
 
 @pytest.mark.anyio
-async def test_list_settings_returns_the_packages_settings(client: AsyncClient | Client) -> None:
-    settings = await call(client.list_settings("at", 2025))
+async def test_settings_list_returns_the_packages_settings(client: AsyncClient | Client) -> None:
+    settings = await call(client.account("at", 2025).settings.list())
 
     assert settings.count == 1
     [setting] = settings.results
@@ -35,7 +35,7 @@ async def test_a_year_without_a_package_raises_api_403_inactive_user(
 ) -> None:
     # docs/bookamat-api/basics.md, "Packages without access"
     with pytest.raises(BookamatError) as raised:
-        await call(client.list_settings("at", 2019))
+        await call(client.account("at", 2019).settings.list())
 
     assert (raised.value.code, raised.value.message) == ("api:403", "Inactive user.")
 
@@ -46,9 +46,16 @@ async def test_a_year_bookamat_doesnt_offer_raises_api_404_despite_the_html_body
 ) -> None:
     # docs/bookamat-api/basics.md, "Packages without access"
     with pytest.raises(BookamatError) as raised:
-        await call(client.list_settings("at", 2028))
+        await call(client.account("at", 2028).settings.list())
 
     assert (raised.value.code, raised.value.message) == (
         "api:404",
         "bookamat answered 404 Not Found",
     )
+
+
+@pytest.mark.anyio
+async def test_settings_get_returns_one_setting_by_id(client: AsyncClient | Client) -> None:
+    setting = await call(client.account("at", 2025).settings.get(101))
+
+    assert (setting.id, setting.accounting_method) == (101, "cash")

@@ -3,8 +3,8 @@
 
 @username = {{$dotenv %username_key}}
 @apikey = {{$dotenv %api_key_key}}
-@account_name = {{$dotenv %account_name_key}}
-@web_url = https://{{account_name}}.bookamat.com/{{country}}/{{year}}
+@subdomain = {{$dotenv %subdomain_key}}
+@web_url = https://{{subdomain}}.bookamat.com/{{country}}/{{year}}
 @pkg = {{base_url}}/{{country}}/{{year}}
 
 

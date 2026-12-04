@@ -146,6 +146,11 @@ def create_app() -> FastAPI:
     async def list_accounts() -> JSONResponse:  # pyright: ignore[reportUnusedFunction]
         return JSONResponse(_page(state.accounts))
 
+    # user.txt, "Accounts": /user/accounts/{id}/.
+    @app.get(f"{API_PREFIX}/user/accounts/{{id}}/")
+    async def get_account(id: int) -> Response:  # pyright: ignore[reportUnusedFunction]
+        return _detail(state.accounts, id)
+
     # user.txt, "Grundeinstellungen".
     @app.get(f"{API_PREFIX}/{{country}}/{{year}}/user/settings/")
     async def list_settings(  # pyright: ignore[reportUnusedFunction]
@@ -156,7 +161,28 @@ def create_app() -> FastAPI:
             return state.no_package(year)
         return JSONResponse(_page(settings))
 
+    # user.txt, "Grundeinstellungen": /user/settings/{id}/.
+    @app.get(f"{API_PREFIX}/{{country}}/{{year}}/user/settings/{{id}}/")
+    async def get_setting(  # pyright: ignore[reportUnusedFunction]
+        country: str, year: int, id: int
+    ) -> Response:
+        settings = state.settings.get(f"/{country}/{year}/")
+        if settings is None:
+            return state.no_package(year)
+        return _detail(settings, id)
+
     return app
+
+
+def _detail(items: list[dict[str, Any]], id: int) -> Response:
+    """One item by id, or 404 for an unknown id.
+
+    The 404 has no body: basics.txt, "Statuscodes", documents none.
+    """
+    for item in items:
+        if item["id"] == id:
+            return JSONResponse(item)
+    return Response(status_code=404)
 
 
 def _not_mocked(request: Request) -> JSONResponse:

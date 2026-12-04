@@ -17,8 +17,8 @@ PARALLEL = (
 
 
 @pytest.mark.anyio
-async def test_list_accounts_returns_every_active_package(client: AsyncClient | Client) -> None:
-    accounts = await call(client.list_accounts())
+async def test_accounts_list_returns_every_active_package(client: AsyncClient | Client) -> None:
+    accounts = await call(client.accounts.list())
 
     assert accounts.count == 3
     assert [(a.year, a.country, a.url) for a in accounts.results] == [
@@ -30,7 +30,7 @@ async def test_list_accounts_returns_every_active_package(client: AsyncClient | 
 
 @pytest.mark.anyio
 async def test_account_country_code_comes_from_its_url(client: AsyncClient | Client) -> None:
-    accounts = await call(client.list_accounts())
+    accounts = await call(client.accounts.list())
 
     assert accounts.results[0].country_code == "at"
 
@@ -42,7 +42,7 @@ async def test_too_many_requests_raises_api_429_with_bookamats_detail(
     bookamate_mock.state.fail_next(429, {"detail": PARALLEL}, headers={"Retry-After": "1"})
 
     with pytest.raises(BookamatError) as raised:
-        await call(client.list_accounts())
+        await call(client.accounts.list())
 
     assert (raised.value.code, raised.value.message, raised.value.errors) == (
         "api:429",
@@ -58,7 +58,7 @@ async def test_unauthorized_without_a_body_raises_api_401(
     bookamate_mock.state.fail_next(401, {})
 
     with pytest.raises(BookamatError) as raised:
-        await call(client.list_accounts())
+        await call(client.accounts.list())
 
     assert raised.value.code == "api:401"
     assert raised.value.message == "bookamat answered 401 Unauthorized"
@@ -77,6 +77,24 @@ async def test_bad_request_carries_the_field_errors(
     bookamate_mock.state.fail_next(400, body)
 
     with pytest.raises(BookamatError) as raised:
-        await call(client.list_accounts())
+        await call(client.accounts.list())
 
     assert (raised.value.code, raised.value.errors) == ("api:400", body)
+
+
+@pytest.mark.anyio
+async def test_accounts_get_returns_one_account_by_id(client: AsyncClient | Client) -> None:
+    accounts = await call(client.accounts.list())
+    wanted = accounts.results[1]
+
+    account = await call(client.accounts.get(wanted.id))
+
+    assert account == wanted
+
+
+@pytest.mark.anyio
+async def test_accounts_get_of_an_unknown_id_raises_api_404(client: AsyncClient | Client) -> None:
+    with pytest.raises(BookamatError) as raised:
+        await call(client.accounts.get(999_999))
+
+    assert raised.value.code == "api:404"

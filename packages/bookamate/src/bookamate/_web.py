@@ -1,36 +1,76 @@
 """Links into the bookamat web UI, shared by the async and sync clients.
 
-The web UI lives on a subdomain per account, e.g.
-``https://<account>.bookamat.com/at/2026/dashboard/``. The API doesn't expose
-the account name, so it is configured alongside the credentials.
+The web UI lives under the user's Subdomain, e.g.
+``https://<subdomain>.bookamat.com/at/2026/dashboard/``. The API doesn't expose
+it, so it is configured alongside the credentials. Links go to the pages listed in
+docs/bookamat-api/web-ui.md, never to a path the caller makes up (ADR 0013).
 """
 
 import re
+from dataclasses import dataclass
+
+from bookamate._settings import env_name
 
 # One DNS label: what bookamat can put in front of ``.bookamat.com``. Checked so a
 # configured value can't turn a link into one to another host.
-_ACCOUNT = re.compile(r"[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?")
+_SUBDOMAIN = re.compile(r"[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?")
 _COUNTRY = re.compile(r"[a-z]{2}")
 
 
-def normalize_account(account: str) -> str:
-    """Return ``account`` lowercased, or raise ``ValueError`` if it isn't a subdomain label."""
-    normalized = account.strip().lower()
-    if not _ACCOUNT.fullmatch(normalized):
-        raise ValueError(f"account must be a bookamat subdomain such as 'example', not {account!r}")
+def normalize_subdomain(subdomain: str) -> str:
+    """Return ``subdomain`` lowercased, or raise ``ValueError`` if it isn't a DNS label."""
+    normalized = subdomain.strip().lower()
+    if not _SUBDOMAIN.fullmatch(normalized):
+        raise ValueError(
+            f"subdomain must be a bookamat subdomain such as 'example', not {subdomain!r}"
+        )
     return normalized
 
 
-def web_url(account: str, country: str, year: int, path: str = "dashboard/") -> str:
-    """Build a link into the web UI of ``account`` for one country and year.
+def normalize_country(country: str) -> str:
+    """Return the Country Code lowercased, or raise ``ValueError`` if it isn't two letters.
 
-    Args:
-        account: The account's subdomain, already normalized.
-        country: The two-letter country code, as in API URLs (e.g. ``"at"``).
-        year: The year of the annual package.
-        path: The page within that year, relative (e.g. ``"dashboard/"``).
+    Checked wherever a Country Code goes into a URL, so it can't change the path.
     """
-    country = country.lower()
-    if not _COUNTRY.fullmatch(country):
+    normalized = country.lower()
+    if not _COUNTRY.fullmatch(normalized):
         raise ValueError(f"country must be a two-letter code such as 'at', not {country!r}")
-    return f"https://{account}.bookamat.com/{country}/{year}/{path.lstrip('/')}"
+    return normalized
+
+
+@dataclass(frozen=True)
+class AccountPages:
+    """Where one Account's pages live in the web UI (docs/bookamat-api/web-ui.md)."""
+
+    subdomain: str | None
+    """The user's Subdomain, normalized; ``None`` if none is configured."""
+    country: str
+    """The Account's Country Code, normalized."""
+    year: int
+    """The Account's year."""
+
+    def url(self, page: str) -> str:
+        """The address of ``page``, relative to the Account (e.g. ``"dashboard/"``).
+
+        Raises:
+            RuntimeError: If no Subdomain is configured.
+        """
+        if self.subdomain is None:
+            raise RuntimeError(f"no subdomain set; pass subdomain= or set {env_name('subdomain')}")
+        return f"https://{self.subdomain}.bookamat.com/{self.country}/{self.year}/{page}"
+
+
+class ListPage:
+    """The capability of a resource whose items have a list page in the web UI."""
+
+    def __init__(self, pages: AccountPages, path: str) -> None:
+        self._pages = pages
+        self._web_path = path
+
+    def web_url(self) -> str:
+        """The address of the web UI page that lists the items.
+
+        Raises:
+            RuntimeError: If no Subdomain is configured.
+        """
+        return self._pages.url(self._web_path)
