@@ -234,6 +234,8 @@ __marimo__/
 
 # Generated mirror of the upstream bookamat API docs; never committed (see AGENTS.md)
 docs/bookamat-api/upstream/
+# Live answers to read-only requests (scripts/probe_api.py); never committed
+docs/bookamat-api/live/
 
 # Variants of .env (e.g. .env.local, or REST Client's planned .env.<environment>);
 # .env itself is ignored by the Python template above. .env.example is committed.
