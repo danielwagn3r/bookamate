@@ -138,17 +138,13 @@ def create_app() -> FastAPI:
     state = MockState()
     app.state.mock = state
 
+    # Registered first, so it runs inside require_api_key: only authenticated
+    # requests count, with a valid user.
     @app.middleware("http")
-    async def require_api_key(  # pyright: ignore[reportUnusedFunction]
+    async def one_request_per_user(  # pyright: ignore[reportUnusedFunction]
         request: Request, call_next: Callable[[Request], Awaitable[Response]]
     ) -> Response:
-        if request.url.path.startswith(API_PREFIX) and not _API_KEY_AUTH.fullmatch(
-            request.headers.get("authorization", "")
-        ):
-            # bookamat documents 401, but answers 403 for a missing or non-ApiKey
-            # header alike (docs/bookamat-api/basics.md).
-            # A wrong key can't occur here: the mock accepts any credentials.
-            return JSONResponse({"detail": "Anmeldedaten fehlen."}, status_code=403)
+        """Enforce "Parallele Requests" and serve the queued delays and errors."""
         if not request.url.path.startswith(API_PREFIX):
             return await call_next(request)
         user = request.headers["authorization"]
@@ -167,6 +163,19 @@ def create_app() -> FastAPI:
             return await call_next(request)
         finally:
             state.in_flight.discard(user)
+
+    @app.middleware("http")
+    async def require_api_key(  # pyright: ignore[reportUnusedFunction]
+        request: Request, call_next: Callable[[Request], Awaitable[Response]]
+    ) -> Response:
+        if request.url.path.startswith(API_PREFIX) and not _API_KEY_AUTH.fullmatch(
+            request.headers.get("authorization", "")
+        ):
+            # bookamat documents 401, but answers 403 for a missing or non-ApiKey
+            # header alike (docs/bookamat-api/basics.md).
+            # A wrong key can't occur here: the mock accepts any credentials.
+            return JSONResponse({"detail": "Anmeldedaten fehlen."}, status_code=403)
+        return await call_next(request)
 
     # Replace FastAPI's 422 with bookamat's documented 400 and field-keyed body.
     @app.exception_handler(RequestValidationError)

@@ -17,23 +17,18 @@ class BookamatError(Exception):
         message: A human-readable summary: bookamat's ``detail`` if it sent one.
         errors: Field errors as bookamat sent them, keyed by field name or
             ``"non_field_errors"``; empty if there are none.
-        retry_after: Seconds bookamat asked to wait before the next request
-            (``Retry-After``, e.g. with ``api:429``); ``None`` if it didn't say.
+
+    If bookamat asked to wait (``Retry-After``, e.g. with ``api:429``), ``message``
+    ends with the wait: ``(retry after 3600 s)``.
     """
 
-    def __init__(
-        self,
-        code: str,
-        message: str,
-        errors: dict[str, list[str]] | None = None,
-        retry_after: float | None = None,
-    ) -> None:
-        wait = "" if retry_after is None else f" (retry after {retry_after:g} s)"
-        super().__init__(f"{code}: {message}{wait}")
+    def __init__(self, code: str, message: str, errors: dict[str, list[str]] | None = None) -> None:
+        super().__init__(f"{code}: {message}")
         self.code = code
         self.message = message
         self.errors: dict[str, list[str]] = errors or {}
-        self.retry_after = retry_after
+        # For the retry policy only; ADR 0004 keeps the wait in the message.
+        self._retry_after: float | None = None
 
     @classmethod
     def from_response(cls, response: httpx.Response) -> BookamatError:
@@ -45,22 +40,31 @@ class BookamatError(Exception):
         """
         code = f"api:{response.status_code}"
         message = f"bookamat answered {response.status_code} {response.reason_phrase}".rstrip()
-        wait = retry_after(response)
+        errors: dict[str, list[str]] = {}
         try:
             body: Any = response.json()
         except json.JSONDecodeError:
-            return cls(code, message, retry_after=wait)
-        if not isinstance(body, dict):
-            return cls(code, message, retry_after=wait)
-        fields: dict[str, Any] = body  # pyright: ignore[reportUnknownVariableType]
-        detail = fields.pop("detail", None)
-        if isinstance(detail, str):
-            message = detail
-        errors = {name: _messages(value) for name, value in fields.items()}
-        return cls(code, message, errors, retry_after=wait)
+            body = None
+        if isinstance(body, dict):
+            fields: dict[str, Any] = body  # pyright: ignore[reportUnknownVariableType]
+            detail = fields.pop("detail", None)
+            if isinstance(detail, str):
+                message = detail
+            errors = {name: _messages(value) for name, value in fields.items()}
+        wait = _retry_after(response)
+        if wait is not None:
+            message = f"{message} (retry after {wait:g} s)"
+        error = cls(code, message, errors)
+        error._retry_after = wait
+        return error
 
 
-def retry_after(response: httpx.Response) -> float | None:
+def requested_wait(error: BookamatError) -> float | None:
+    """Seconds bookamat asked to wait before the next request, if it said."""
+    return error._retry_after  # pyright: ignore[reportPrivateUsage]  # its one reader
+
+
+def _retry_after(response: httpx.Response) -> float | None:
     """The wait ``Retry-After`` asks for, in seconds: a number or an HTTP date."""
     value = response.headers.get("retry-after")
     if value is None:

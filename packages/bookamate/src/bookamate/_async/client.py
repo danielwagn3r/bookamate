@@ -147,7 +147,7 @@ class AsyncClient:
         self.subdomain = (
             None if settings.subdomain is None else _web.normalize_subdomain(settings.subdomain)
         )
-        self._transport = Transport(settings, http_client)
+        self._transport = Transport(settings, f"ApiKey {settings.username}:{key}", http_client)
         self.accounts = Accounts(self._transport)
         """The user's Accounts, their active annual packages."""
 

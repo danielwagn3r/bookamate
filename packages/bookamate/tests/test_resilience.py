@@ -190,9 +190,48 @@ async def test_a_429_beyond_the_budget_raises_api_429_with_the_wait_at_once(
     with pytest.raises(BookamatError) as raised:
         await call(client.accounts.list())
 
-    assert (raised.value.code, raised.value.retry_after) == ("api:429", 3600.0)
-    assert "3600" in str(raised.value)
+    assert raised.value.code == "api:429"
+    assert raised.value.message == f"{PARALLEL} (retry after 3600 s)"
     assert len(bookamate_mock.state.errors) == 1
+
+
+@pytest.mark.anyio
+async def test_a_429_for_a_post_raises_without_retry(
+    client: AsyncClient | Client, bookamate_mock: MockServer
+) -> None:
+    # ADR 0010: POST and PATCH are never sent twice; whether bookamat processed a
+    # rejected write isn't documented.
+    bookamate_mock.state.fail_next(429, {"detail": PARALLEL}, headers={"Retry-After": "1"})
+    bookamate_mock.state.fail_next(429, {"detail": PARALLEL}, headers={"Retry-After": "1"})
+
+    with pytest.raises(BookamatError) as raised:
+        await call(transport_of(client).request("POST", "at/2026/bookings/", json={}))
+
+    assert raised.value.code == "api:429"
+    assert len(bookamate_mock.state.errors) == 1
+
+
+@pytest.mark.anyio
+async def test_a_429_without_retry_after_is_retried_for_a_get(
+    client: AsyncClient | Client, bookamate_mock: MockServer
+) -> None:
+    bookamate_mock.state.fail_next(429, {"detail": PARALLEL})
+
+    accounts = await call(client.accounts.list())
+
+    assert accounts.count == 3
+
+
+@pytest.mark.anyio
+async def test_read_timeouts_beyond_the_attempts_raise_client_timeout(
+    variant: type[AsyncClient | Client], bookamate_mock_env: dict[str, str]
+) -> None:
+    transport = FailingFirst(read_timeout(), read_timeout(), read_timeout())
+
+    with pytest.raises(BookamatError) as raised:
+        await call(make(variant, transport).accounts.list())
+
+    assert (raised.value.code, transport.sent) == ("client:timeout", ["GET", "GET", "GET"])
 
 
 @pytest.mark.anyio

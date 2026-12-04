@@ -5,7 +5,7 @@ Every resource reaches bookamat through one ``Transport`` (ADR 0009), so the
 resilience rules of ADR 0010 apply to every request in one place.
 """
 
-from typing import Any
+from collections.abc import Mapping
 
 import httpx
 import stamina
@@ -19,13 +19,15 @@ from bookamate._settings import BookamateSettings
 class Transport:
     """Sends requests relative to the API root, with the user's credentials."""
 
-    def __init__(self, settings: BookamateSettings, http_client: httpx.Client | None) -> None:
+    def __init__(
+        self, settings: BookamateSettings, authorization: str, http_client: httpx.Client | None
+    ) -> None:
+        """``authorization`` is the header value, from credentials the client checked."""
         base_url = settings.base_url
         self._api_root = base_url if base_url.endswith("/") else f"{base_url}/"
-        key = settings.api_key.get_secret_value() if settings.api_key else ""
-        self._auth_headers = {"Authorization": f"ApiKey {settings.username}:{key}"}
+        self._auth_headers = {"Authorization": authorization}
         self._attempts = settings.retry_attempts
-        self._budget = settings.retry_timeout
+        self._retry_timeout = settings.retry_timeout
         self._owns_http_client = http_client is None
         # A caller's own HTTP client keeps its own timeouts.
         self._http = http_client or httpx.Client(
@@ -44,18 +46,20 @@ class Transport:
         """
         return self.request("GET", path)
 
-    def request(self, method: str, path: str, *, json: Any = None) -> httpx.Response:
+    def request(
+        self, method: str, path: str, *, json: Mapping[str, object] | None = None
+    ) -> httpx.Response:
         """Send one request, retried as ADR 0010 allows, and return a 2xx answer.
 
         Raises:
             BookamatError: ``api:<status>`` for an error answer, after any retries;
                 ``client:timeout`` or ``client:connection`` if no answer came.
         """
-        policy = RetryPolicy(method, self._budget)
+        policy = RetryPolicy(method, self._retry_timeout)
         with self._lock:
             try:
                 for attempt in stamina.retry_context(
-                    on=policy, attempts=self._attempts, timeout=self._budget
+                    on=policy, attempts=self._attempts, timeout=self._retry_timeout
                 ):
                     with attempt:
                         response = self._http.request(

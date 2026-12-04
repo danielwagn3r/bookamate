@@ -47,7 +47,7 @@ async def test_too_many_requests_raises_api_429_with_bookamats_detail(
 
     assert (raised.value.code, raised.value.message, raised.value.errors) == (
         "api:429",
-        PARALLEL,
+        f"{PARALLEL} (retry after 3600 s)",
         {},
     )
 
