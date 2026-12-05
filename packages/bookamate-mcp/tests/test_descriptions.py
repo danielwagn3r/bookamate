@@ -16,6 +16,7 @@ DESCRIBED_TOOLS = [
     "list_user_accounts",
     "list_user_settings",
     "list_bookings",
+    "get_booking",
 ]
 
 

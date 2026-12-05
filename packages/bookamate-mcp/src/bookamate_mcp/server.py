@@ -384,18 +384,20 @@ async def list_bookings(
 
 @mcp.tool(title="Get a bookamat booking", annotations=READ_ONLY)
 async def get_booking(
-    ctx: SessionContext, id: int, year: int | None = None, country: str | None = None
+    ctx: SessionContext,
+    id: Annotated[int, Field(description="The booking's id; it must belong to the package used.")],
+    year: Year = None,
+    country: Country = None,
 ) -> Annotated[CallToolResult, BookingResult]:
-    """Get one booking by ``id``, of any status, from one bookamat package.
+    """Get one booking by `id`, of any status, from one bookamat package.
 
-    Year and country default as in ``list_user_settings``; the id must belong to that
-    package. Always read fresh from bookamat, never cached.
+    `context` names the package used. Always read fresh from bookamat, never cached.
 
-    Codes in the result: ``status`` "1" booked (gebucht), "2" open (offen, no
-    ``date`` yet), "3" deleted (gelöscht), "4" imported (importiert, not yet edited);
-    per amount ``group`` "1" income (Einnahme), "2" expense (Ausgabe). Amounts are
-    decimal strings in euros, gross unless named otherwise, negative for credit
-    notes; ``""`` marks a text field that isn't set.
+    Codes in the result: `status` "1" booked (gebucht), "2" open (offen, no `date`
+    yet), "3" deleted (gelöscht), "4" imported (importiert, not yet edited); per
+    amount `group` "1" income (Einnahme), "2" expense (Ausgabe). Amounts are decimal
+    strings in euros, gross unless named otherwise, negative for credit notes; `""`
+    marks a text field that isn't set.
     """
 
     async def build(client: AsyncClient) -> dict[str, Any]:
