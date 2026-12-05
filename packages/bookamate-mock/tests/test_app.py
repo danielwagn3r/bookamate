@@ -1,5 +1,8 @@
 """Behaviour shared by every mocked and unmocked endpoint."""
 
+import time
+from concurrent.futures import ThreadPoolExecutor
+
 import httpx
 import pytest
 
@@ -70,6 +73,74 @@ def test_reset_drops_an_unused_fail_next(bookamate_mock: MockServer) -> None:
 
     response = httpx.get(f"{bookamate_mock.base_url}user/accounts/", headers=AUTH)
     assert response.status_code == 200
+
+
+def test_fail_next_queues_errors_in_order(bookamate_mock: MockServer) -> None:
+    bookamate_mock.state.fail_next(503, {})
+    bookamate_mock.state.fail_next(502, {})
+
+    statuses = [
+        httpx.get(f"{bookamate_mock.base_url}user/accounts/", headers=AUTH).status_code
+        for _ in range(3)
+    ]
+
+    assert statuses == [503, 502, 200]
+
+
+def test_delay_next_holds_the_next_answer(bookamate_mock: MockServer) -> None:
+    bookamate_mock.state.delay_next(0.3)
+
+    started = time.monotonic()
+    delayed = httpx.get(f"{bookamate_mock.base_url}user/accounts/", headers=AUTH)
+    took = time.monotonic() - started
+    started = time.monotonic()
+    httpx.get(f"{bookamate_mock.base_url}user/accounts/", headers=AUTH)
+
+    assert delayed.status_code == 200
+    assert took >= 0.3
+    assert time.monotonic() - started < 0.3
+
+
+def test_a_request_while_another_of_the_same_user_is_in_flight_answers_429(
+    bookamate_mock: MockServer,
+) -> None:
+    # basics.txt, "Parallele Requests": status, header and body as documented.
+    bookamate_mock.state.delay_next(0.5)
+    with ThreadPoolExecutor() as pool:
+        first = pool.submit(httpx.get, f"{bookamate_mock.base_url}user/accounts/", headers=AUTH)
+        time.sleep(0.1)
+        second = httpx.get(f"{bookamate_mock.base_url}user/accounts/", headers=AUTH)
+
+    assert first.result().status_code == 200
+    assert second.status_code == 429
+    assert "Retry-After" in second.headers
+    assert second.json() == {
+        "detail": "Parallel requests are not allowed. "
+        "Please wait for the response of your previous request."
+    }
+
+
+def test_another_users_request_is_not_parallel(bookamate_mock: MockServer) -> None:
+    bookamate_mock.state.delay_next(0.5)
+    with ThreadPoolExecutor() as pool:
+        first = pool.submit(httpx.get, f"{bookamate_mock.base_url}user/accounts/", headers=AUTH)
+        time.sleep(0.1)
+        other = httpx.get(
+            f"{bookamate_mock.base_url}user/accounts/",
+            headers={"Authorization": "ApiKey other:dummy"},
+        )
+
+    assert (first.result().status_code, other.status_code) == (200, 200)
+
+
+def test_reset_drops_an_unused_delay(bookamate_mock: MockServer) -> None:
+    bookamate_mock.state.delay_next(1.0)
+
+    bookamate_mock.state.reset()
+
+    started = time.monotonic()
+    httpx.get(f"{bookamate_mock.base_url}user/accounts/", headers=AUTH)
+    assert time.monotonic() - started < 1.0
 
 
 def test_user_settings_answer_the_upstream_example_for_an_active_package(

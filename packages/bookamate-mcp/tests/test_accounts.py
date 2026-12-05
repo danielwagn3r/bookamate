@@ -53,15 +53,16 @@ async def test_list_user_accounts_returns_the_accounts_as_data_without_context(
 async def test_a_bookamat_error_becomes_a_tool_error_with_code_and_message(
     bookamate_mock: MockServer, bookamate_mock_env: dict[str, str]
 ) -> None:
-    # basics.html, "Parallele Requests"
-    bookamate_mock.state.fail_next(429, {"detail": PARALLEL}, headers={"Retry-After": "1"})
+    # basics.html, "Parallele Requests"; a wait beyond the retry budget (ADR 0010)
+    # isn't retried, and the agent learns how long to wait.
+    bookamate_mock.state.fail_next(429, {"detail": PARALLEL}, headers={"Retry-After": "3600"})
 
     async with Client(mcp) as client:
         result = await client.call_tool("list_user_accounts")
 
     assert result.is_error
     assert [(block.type, getattr(block, "text", None)) for block in result.content] == [
-        ("text", f"api:429: {PARALLEL}")
+        ("text", f"api:429: {PARALLEL} (retry after 3600 s)")
     ]
 
 

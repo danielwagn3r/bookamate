@@ -27,13 +27,14 @@ REPLACEMENTS = {
     "AsyncClient": "Client",
     "aclose": "close",
     "AsyncAccountClient": "AccountClient",
+    "AsyncRequestLock": "RequestLock",
 }
 
 # unasync rewrites code tokens only, so these can survive in docstrings and comments.
 # Whole words only: the header's "_async/" doesn't match, because "_" is a word character.
 # Keep in step with REPLACEMENTS: every async name added there belongs here too.
 ASYNC_WORDING = re.compile(
-    r"\b(async|await|aclose|AsyncClient|AsyncAccountClient|__aenter__|__aexit__)\b"
+    r"\b(async|await|aclose|AsyncClient|AsyncAccountClient|AsyncRequestLock|__aenter__|__aexit__)\b"
 )
 
 

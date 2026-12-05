@@ -26,6 +26,10 @@ class _Arguments(TypedDict, total=False):
     api_key: SecretStr
     base_url: str
     subdomain: str
+    retry_attempts: int
+    retry_timeout: float
+    connect_timeout: float
+    read_timeout: float
 
 
 class AccountClient:
@@ -73,13 +77,22 @@ class Client:
         api_key: str | None = None,
         base_url: str | None = None,
         subdomain: str | None = None,
+        retry_attempts: int | None = None,
+        retry_timeout: float | None = None,
+        connect_timeout: float | None = None,
+        read_timeout: float | None = None,
         http_client: httpx.Client | None = None,
     ) -> None:
         """Create a client.
 
-        Every argument left out is taken from its ``BOOKAMATE_*`` environment variable
-        (``BOOKAMATE_USERNAME``, ``BOOKAMATE_API_KEY``, ``BOOKAMATE_BASE_URL``,
-        ``BOOKAMATE_SUBDOMAIN``), then from its default. No ``.env`` file is read.
+        Every argument but ``http_client`` left out is taken from its ``BOOKAMATE_*``
+        environment variable (the argument's name in capitals, e.g.
+        ``BOOKAMATE_API_KEY``), then from its default. No ``.env`` file is read.
+
+        Each request is sent one at a time per client and retried as ADR 0010 allows:
+        connection errors always; read timeouts, ``502``, ``503`` and ``504`` only for
+        GET, HEAD, OPTIONS, PUT and DELETE; a ``429`` after its ``Retry-After`` if
+        that fits the budget.
 
         Args:
             username: The bookamat username.
@@ -89,9 +102,13 @@ class Client:
             subdomain: The user's Subdomain, ``<subdomain>`` in
                 ``https://<subdomain>.bookamat.com/``. The API doesn't use it; only
                 links into the web UI (``web_url()``) need it.
+            retry_attempts: Attempts per request, the first included (default 3).
+            retry_timeout: Seconds all attempts of one request may take (default 30).
+            connect_timeout: Seconds to wait for a connection (default 5).
+            read_timeout: Seconds to wait for an answer (default 30).
             http_client: An httpx client to send requests with, for custom
                 transports or timeouts. It stays the caller's: the client neither
-                changes its base URL or headers nor closes it.
+                changes its base URL, headers or timeouts nor closes it.
 
         Raises:
             RuntimeError: If the username or API key is neither passed nor set.
@@ -107,6 +124,14 @@ class Client:
             given["base_url"] = base_url
         if subdomain is not None:
             given["subdomain"] = subdomain
+        if retry_attempts is not None:
+            given["retry_attempts"] = retry_attempts
+        if retry_timeout is not None:
+            given["retry_timeout"] = retry_timeout
+        if connect_timeout is not None:
+            given["connect_timeout"] = connect_timeout
+        if read_timeout is not None:
+            given["read_timeout"] = read_timeout
         settings = BookamateSettings(**given)
         missing = [name for name in ("username", "api_key") if getattr(settings, name) is None]
         if settings.username is None or settings.api_key is None:
@@ -117,13 +142,13 @@ class Client:
         key = settings.api_key.get_secret_value()
         if not settings.username or not key:
             raise ValueError("username and api_key must not be empty")
+        self.settings = settings
+        """The settings in effect: arguments, else environment, else defaults."""
         self.base_url = settings.base_url
         self.subdomain = (
             None if settings.subdomain is None else _web.normalize_subdomain(settings.subdomain)
         )
-        self._transport = Transport(
-            self.base_url, {"Authorization": f"ApiKey {settings.username}:{key}"}, http_client
-        )
+        self._transport = Transport(settings, f"ApiKey {settings.username}:{key}", http_client)
         self.accounts = Accounts(self._transport)
         """The user's Accounts, their active annual packages."""
 

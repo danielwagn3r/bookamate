@@ -6,7 +6,10 @@ Anything not mocked answers ``501 Not Implemented``, so a test fails loudly
 instead of getting an invented answer.
 """
 
+import asyncio
 import re
+import time
+from collections import deque
 from collections.abc import Awaitable, Callable
 from typing import Any
 
@@ -44,6 +47,15 @@ _SETTING: dict[str, Any] = {
 }
 
 
+# basics.txt, "Parallele Requests": one request per user at a time; a parallel one gets
+# 429, a Retry-After header and this body. The docs give no Retry-After value;
+# 1 second is an assumption.
+_PARALLEL = (
+    "Parallel requests are not allowed. Please wait for the response of your previous request."
+)
+_PARALLEL_RETRY_AFTER = "1"
+
+
 # basics.txt, "Authentifizierung": only active, paid packages "ab 2015" are accessible.
 _FIRST_YEAR = 2015
 
@@ -58,16 +70,27 @@ class MockState:
     def __init__(self) -> None:
         self.accounts: list[dict[str, Any]] = []
         self.settings: dict[str, list[dict[str, Any]]] = {}
-        self.next_error: JSONResponse | None = None
+        self.errors: deque[JSONResponse] = deque()
+        self.delays: deque[float] = deque()
+        self.in_flight: set[str] = set()
         self.reset()
 
-    def reset(self) -> None:
-        """Return every mocked resource to its initial data."""
+    def reset(self, wait: float = 5.0) -> None:
+        """Return every mocked resource to its initial data.
+
+        Waits up to ``wait`` seconds for requests still in flight, e.g. one whose
+        client gave up on a delayed answer, so they don't count as parallel to the
+        next test's requests.
+        """
+        deadline = time.monotonic() + wait
+        while self.in_flight and time.monotonic() < deadline:
+            time.sleep(0.01)
         self.accounts = [dict(account) for account in _ACCOUNTS]
         self.settings = {
             account["url"]: [{"id": account["id"], **_SETTING}] for account in _ACCOUNTS
         }
-        self.next_error = None
+        self.errors.clear()
+        self.delays.clear()
 
     def fail_next(
         self, status_code: int, body: dict[str, Any], headers: dict[str, str] | None = None
@@ -75,10 +98,20 @@ class MockState:
         """Answer the next authenticated API request with this error instead.
 
         For errors the mock can't produce on its own (a reached limit, a server
-        error). Pass status codes and bodies the upstream docs give, so tests
-        don't rest on invented answers.
+        error). Each call queues one error, answered in order, one per request.
+        Pass status codes and bodies the upstream docs give, so tests don't rest on
+        invented answers.
         """
-        self.next_error = JSONResponse(body, status_code=status_code, headers=headers)
+        self.errors.append(JSONResponse(body, status_code=status_code, headers=headers))
+
+    def delay_next(self, seconds: float) -> None:
+        """Hold the answer to the next authenticated API request for ``seconds``.
+
+        The request counts as in flight meanwhile, so another request of the same
+        user answers ``429`` (basics.txt, "Parallele Requests"). Each call queues one
+        delay, applied in order, one per request.
+        """
+        self.delays.append(seconds)
 
     def no_package(self, year: int) -> Response:
         """The answer for a ``/<country>/<year>/`` URL the user has no Account for.
@@ -105,6 +138,32 @@ def create_app() -> FastAPI:
     state = MockState()
     app.state.mock = state
 
+    # Registered first, so it runs inside require_api_key: only authenticated
+    # requests count, with a valid user.
+    @app.middleware("http")
+    async def one_request_per_user(  # pyright: ignore[reportUnusedFunction]
+        request: Request, call_next: Callable[[Request], Awaitable[Response]]
+    ) -> Response:
+        """Enforce "Parallele Requests" and serve the queued delays and errors."""
+        if not request.url.path.startswith(API_PREFIX):
+            return await call_next(request)
+        user = request.headers["authorization"]
+        if user in state.in_flight:
+            return JSONResponse(
+                {"detail": _PARALLEL},
+                status_code=429,
+                headers={"Retry-After": _PARALLEL_RETRY_AFTER},
+            )
+        state.in_flight.add(user)
+        try:
+            if state.delays:
+                await asyncio.sleep(state.delays.popleft())
+            if state.errors:
+                return state.errors.popleft()
+            return await call_next(request)
+        finally:
+            state.in_flight.discard(user)
+
     @app.middleware("http")
     async def require_api_key(  # pyright: ignore[reportUnusedFunction]
         request: Request, call_next: Callable[[Request], Awaitable[Response]]
@@ -116,9 +175,6 @@ def create_app() -> FastAPI:
             # header alike (docs/bookamat-api/basics.md).
             # A wrong key can't occur here: the mock accepts any credentials.
             return JSONResponse({"detail": "Anmeldedaten fehlen."}, status_code=403)
-        if request.url.path.startswith(API_PREFIX) and state.next_error is not None:
-            error, state.next_error = state.next_error, None
-            return error
         return await call_next(request)
 
     # Replace FastAPI's 422 with bookamat's documented 400 and field-keyed body.
