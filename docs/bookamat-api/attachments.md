@@ -13,7 +13,7 @@ Notes on the upstream pages `upstream/latest/attachments_bookings.txt` (Anhänge
 
 - **Upstream:** `file` is a field of the write requests ("Buchungsanhang hinzufügen", "… ändern") and of the download, not of the list or detail answer.
 - **Live:** `OPTIONS` lists `file` as writable (`"read_only": false`) on the list and detail URL; their GET answers don't send it. Django REST Framework's metadata has no mark for write-only fields.
-- **In `scripts/check_models.py`:** reported as "OPTIONS lists 'file' (field, writable); the model lacks it" for `BookingAttachment` and `InventoryAttachment`. Expected: the list models leave `file` out, the download models (`BookingAttachmentDownload`, `InventoryAttachmentDownload`) have it.
+- **In `scripts/check_models.py`:** named "write-only per OPTIONS and GET: 'file'" for `BookingAttachment` and `InventoryAttachment`, not counted as a difference (#93): the list models leave `file` out, the download models (`BookingAttachmentDownload`, `InventoryAttachmentDownload`) have it.
 
 ## Name length
 
