@@ -22,6 +22,8 @@ WEB_UI = Path(__file__).parents[3] / "docs" / "bookamat-api" / "web-ui.md"
 # has no resource of its own (another list of one, e.g. open bookings).
 ATTRIBUTE_OF_ROW = {
     "Settings": "settings",
+    "Inventory attachments": "inventory_attachments",
+    "Booking attachments": "booking_attachments",
     "Open bookings": None,
     "Deleted bookings": None,
 }

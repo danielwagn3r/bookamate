@@ -19,8 +19,21 @@ from fastapi.exceptions import RequestValidationError
 from fastapi.responses import HTMLResponse, JSONResponse
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
-from bookamate_mock._bookings import NotMocked, initial_bookings, select, tag_assignments
+from bookamate_mock._attachments import (
+    BOOKING_ATTACHMENTS,
+    INVENTORY_ATTACHMENTS,
+    attachments,
+    download,
+)
+from bookamate_mock._bookings import BOOKING_TAGS, BOOKINGS, initial_bookings, tag_assignments
 from bookamate_mock._configuration import CONFIGURATION_PATHS, initial_configuration
+from bookamate_mock._inventories import (
+    INVENTORIES,
+    INVENTORY_TAGS,
+    initial_inventories,
+    inventory_tags,
+)
+from bookamate_mock._select import NotMocked, Selection, select
 
 API_PREFIX = "/api/v1"
 
@@ -101,6 +114,7 @@ class MockState:
         self.accounts: list[dict[str, Any]] = []
         self.settings: dict[str, list[dict[str, Any]]] = {}
         self.bookings: dict[str, list[dict[str, Any]]] = {}
+        self.inventories: dict[str, list[dict[str, Any]]] = {}
         self.configuration: dict[str, dict[str, list[dict[str, Any]]]] = {}
         self.errors: deque[JSONResponse] = deque()
         self.delays: deque[float] = deque()
@@ -125,6 +139,8 @@ class MockState:
         # select by status. Only /at/2026/ has bookings.
         self.bookings = {account["url"]: [] for account in _ACCOUNTS}
         self.bookings["/at/2026/"] = initial_bookings()
+        self.inventories = {account["url"]: [] for account in _ACCOUNTS}
+        self.inventories["/at/2026/"] = initial_inventories()
         # Exemptions, predefined lists and preferences: the same in every package.
         self.configuration = {
             account["url"]: initial_configuration(account["id"]) for account in _ACCOUNTS
@@ -164,6 +180,17 @@ class MockState:
         if bookings is None:
             raise NoPackage(year)
         return bookings
+
+    def package_inventories(self, country: str, year: int) -> list[dict[str, Any]]:
+        """The inventories of the Account for ``country`` and ``year``.
+
+        Raises:
+            NoPackage: If the user has no Account for them.
+        """
+        inventories = self.inventories.get(f"/{country}/{year}/")
+        if inventories is None:
+            raise NoPackage(year)
+        return inventories
 
     def configuration_list(self, country: str, year: int, path: str) -> list[dict[str, Any]]:
         """The configuration list at ``path`` within the package, e.g. ``"preferences/tags/"``.
@@ -358,7 +385,7 @@ def create_app() -> FastAPI:
         request: Request, country: str, year: int
     ) -> Response:
         bookings = state.package_bookings(country, year)
-        return _selected_page(request, tag_assignments(bookings), tags=True)
+        return _selected_page(request, tag_assignments(bookings), BOOKING_TAGS)
 
     # tags_bookings.txt, "Buchungstag Detail".
     @app.get(f"{API_PREFIX}/{{country}}/{{year}}/bookings/tags/{{id}}/")
@@ -368,6 +395,11 @@ def create_app() -> FastAPI:
         bookings = state.package_bookings(country, year)
         return _detail(tag_assignments(bookings), id)
 
+    # attachments_bookings.txt and attachments_inventories.txt: list, detail and
+    # download. Registered before /bookings/{id}/ and /inventories/{id}/.
+    for section, owner in (("bookings", "booking"), ("inventories", "inventory")):
+        _add_attachments(app, state, section, owner)
+
     # bookings.txt, "Buchung Detail": a booking of any status.
     @app.get(f"{API_PREFIX}/{{country}}/{{year}}/bookings/{{id}}/")
     async def get_booking(  # pyright: ignore[reportUnusedFunction]
@@ -375,6 +407,37 @@ def create_app() -> FastAPI:
     ) -> Response:
         bookings = state.package_bookings(country, year)
         return _detail(bookings, id)
+
+    # inventories.txt, "Liste der Anlagen".
+    @app.get(f"{API_PREFIX}/{{country}}/{{year}}/inventories/")
+    async def list_inventories(  # pyright: ignore[reportUnusedFunction]
+        request: Request, country: str, year: int
+    ) -> Response:
+        inventories = state.package_inventories(country, year)
+        return _selected_page(request, inventories, INVENTORIES)
+
+    # tags_inventories.txt, "Liste der Tags zu Anlagen". Registered before
+    # /inventories/{id}/, so "tags" isn't taken for an id.
+    @app.get(f"{API_PREFIX}/{{country}}/{{year}}/inventories/tags/")
+    async def list_inventory_tags(  # pyright: ignore[reportUnusedFunction]
+        request: Request, country: str, year: int
+    ) -> Response:
+        inventories = state.package_inventories(country, year)
+        return _selected_page(request, inventory_tags(inventories), INVENTORY_TAGS)
+
+    # tags_inventories.txt, "Anlagentag Detail".
+    @app.get(f"{API_PREFIX}/{{country}}/{{year}}/inventories/tags/{{id}}/")
+    async def get_inventory_tag(  # pyright: ignore[reportUnusedFunction]
+        country: str, year: int, id: int
+    ) -> Response:
+        return _detail(inventory_tags(state.package_inventories(country, year)), id)
+
+    # inventories.txt, "Anlage Detail".
+    @app.get(f"{API_PREFIX}/{{country}}/{{year}}/inventories/{{id}}/")
+    async def get_inventory(  # pyright: ignore[reportUnusedFunction]
+        country: str, year: int, id: int
+    ) -> Response:
+        return _detail(state.package_inventories(country, year), id)
 
     return app
 
@@ -395,6 +458,35 @@ def _add_configuration_list(app: FastAPI, state: MockState, path: str) -> None:
         return _detail(state.configuration_list(country, year, path), id)
 
 
+def _add_attachments(app: FastAPI, state: MockState, section: str, owner: str) -> None:
+    """Serve ``/<section>/attachments/``, whose items name their ``owner``'s id."""
+    path = f"{API_PREFIX}/{{country}}/{{year}}/{section}/attachments/"
+    selection = BOOKING_ATTACHMENTS if owner == "booking" else INVENTORY_ATTACHMENTS
+
+    def of_package(country: str, year: int) -> list[dict[str, Any]]:
+        if owner == "booking":
+            return attachments(state.package_bookings(country, year), owner)
+        return attachments(state.package_inventories(country, year), owner)
+
+    @app.get(path)
+    async def list_attachments(  # pyright: ignore[reportUnusedFunction]
+        request: Request, country: str, year: int
+    ) -> Response:
+        return _selected_page(request, of_package(country, year), selection)
+
+    @app.get(f"{path}{{id}}/")
+    async def get_attachment(  # pyright: ignore[reportUnusedFunction]
+        country: str, year: int, id: int
+    ) -> Response:
+        return _detail(of_package(country, year), id)
+
+    @app.get(f"{path}{{id}}/download/")
+    async def download_attachment(  # pyright: ignore[reportUnusedFunction]
+        country: str, year: int, id: int
+    ) -> Response:
+        return _detail([download(item) for item in of_package(country, year)], id)
+
+
 def _add_booking_list(app: FastAPI, state: MockState, kind: str, status: str) -> None:
     """Serve ``/bookings/<kind>`` with the package's bookings of ``status``."""
 
@@ -403,15 +495,13 @@ def _add_booking_list(app: FastAPI, state: MockState, kind: str, status: str) ->
         request: Request, country: str, year: int
     ) -> Response:
         bookings = state.package_bookings(country, year)
-        return _selected_page(request, [b for b in bookings if b["status"] == status])
+        return _selected_page(request, [b for b in bookings if b["status"] == status], BOOKINGS)
 
 
-def _selected_page(
-    request: Request, items: list[dict[str, Any]], *, tags: bool = False
-) -> Response:
+def _selected_page(request: Request, items: list[dict[str, Any]], selection: Selection) -> Response:
     """The page of the items the request's filters select, in its ordering."""
     try:
-        selected = select(items, request.query_params, tags=tags)
+        selected = select(items, request.query_params, selection)
     except NotMocked as error:
         return JSONResponse({"detail": f"not mocked: {error}"}, status_code=501)
     return _page(request, selected)

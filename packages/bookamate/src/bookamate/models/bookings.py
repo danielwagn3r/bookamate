@@ -96,10 +96,10 @@ class Amount(Nested):
 
 
 class AssignedTag(Nested):
-    """A tag on a booking, as the booking lists it."""
+    """A tag on a booking or an inventory, as it lists its tags."""
 
     id: int
-    """The tag assignment's id (``BookingTag.id``), not the tag's."""
+    """The tag assignment's id (``BookingTag.id``, ``InventoryTag.id``), not the tag's."""
     tag: int
     """The tag's id."""
     name: str
@@ -107,7 +107,7 @@ class AssignedTag(Nested):
 
 
 class AttachmentReference(Nested):
-    """An attachment of a booking, as the booking lists it."""
+    """An attachment of a booking or an inventory, as it lists its attachments."""
 
     id: int
     name: str

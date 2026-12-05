@@ -1,0 +1,63 @@
+"""Filtering and ordering a list as its query asks, for every list the mock serves.
+
+Filters the mock doesn't apply answer ``501``, so a test can't rest on a filter that
+is silently ignored.
+"""
+
+from collections.abc import Callable, Mapping
+from dataclasses import dataclass
+from typing import Any
+
+type Filter = Callable[[dict[str, Any], str], bool]
+"""Whether an item passes a filter with the query's value."""
+
+PAGING = frozenset({"limit", "page"})
+
+
+@dataclass(frozen=True)
+class Selection:
+    """What a list can be filtered and ordered by."""
+
+    filters: Mapping[str, Filter]
+    """The filters the mock applies, by query parameter."""
+    ordering: tuple[str, ...]
+    """The fields ``ordering`` takes (upstream "Sortierung"), ascending only."""
+    default: str
+    """The ordering without ``ordering``, comma-separated."""
+
+
+class NotMocked(Exception):
+    """A query parameter the mock doesn't apply."""
+
+
+def by_id(field: str) -> Filter:
+    """A filter on an id field, e.g. ``booking=6782``."""
+    return lambda item, value: item[field] == int(value)
+
+
+def select(
+    items: list[dict[str, Any]], query: Mapping[str, str], selection: Selection
+) -> list[dict[str, Any]]:
+    """The items ``query``'s filters select, in its ``ordering``.
+
+    Raises:
+        NotMocked: For a filter or ordering field the mock doesn't apply.
+    """
+    selected = items
+    for name, value in query.items():
+        if name in PAGING or name == "ordering":
+            continue
+        if name not in selection.filters:
+            raise NotMocked(f"filter {name}")
+        check = selection.filters[name]
+        selected = [item for item in selected if check(item, value)]
+    order = query.get("ordering", selection.default).split(",")
+    for field in order:
+        if field not in selection.ordering:
+            raise NotMocked(f"ordering {field}")
+    return sorted(selected, key=lambda item: [_sortable(item[field]) for field in order])
+
+
+def _sortable(value: Any) -> tuple[bool, Any]:
+    """Sort ``None`` first, then by value."""
+    return (value is not None, value if value is not None else 0)

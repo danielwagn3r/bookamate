@@ -23,7 +23,20 @@ from contextlib import asynccontextmanager
 from typing import Annotated, Any, Literal, TypedDict
 
 from bookamate import AsyncClient, AsyncPage, BookamatError
-from bookamate.models import Account, Booking, BookingFilters, BookingOrdering, Setting
+from bookamate.models import (
+    Account,
+    Booking,
+    BookingAttachment,
+    BookingAttachmentDownload,
+    BookingFilters,
+    BookingOrdering,
+    Inventory,
+    InventoryAttachment,
+    InventoryAttachmentDownload,
+    InventoryFilters,
+    InventoryOrdering,
+    Setting,
+)
 from mcp.server.mcpserver import Context, MCPServer
 from mcp.types import CallToolResult, TextContent, ToolAnnotations
 from pydantic import Field
@@ -186,6 +199,78 @@ class BookingResult(TypedDict):
 
     context: AccountContext
     data: BookingData
+
+
+class InventoriesData(TypedDict):
+    """One page of inventories."""
+
+    inventories: list[Inventory]
+
+
+class InventoriesResult(TypedDict):
+    """The package and page, then the inventories."""
+
+    context: PageContext
+    data: InventoriesData
+
+
+class InventoryData(TypedDict):
+    """One inventory."""
+
+    inventory: Inventory
+
+
+class InventoryResult(TypedDict):
+    """The package, then the inventory."""
+
+    context: AccountContext
+    data: InventoryData
+
+
+AttachmentKind = Literal["booking", "inventory"]
+
+
+class AttachmentsData(TypedDict):
+    """One page of attachments, without their files."""
+
+    kind: AttachmentKind
+    attachments: list[BookingAttachment | InventoryAttachment]
+    """Each names its booking's id (`booking`) or its inventory's (`inventory`)."""
+
+
+class AttachmentsResult(TypedDict):
+    """The package and page, then the attachments."""
+
+    context: PageContext
+    data: AttachmentsData
+
+
+class AttachmentData(TypedDict):
+    """One attachment, without its file."""
+
+    kind: AttachmentKind
+    attachment: BookingAttachment | InventoryAttachment
+
+
+class AttachmentResult(TypedDict):
+    """The package, then the attachment."""
+
+    context: AccountContext
+    data: AttachmentData
+
+
+class DownloadData(TypedDict):
+    """One attachment with its file."""
+
+    kind: AttachmentKind
+    attachment: BookingAttachmentDownload | InventoryAttachmentDownload
+
+
+class DownloadResult(TypedDict):
+    """The package, then the attachment with its file."""
+
+    context: AccountContext
+    data: DownloadData
 
 
 class RefreshData(TypedDict):
@@ -416,6 +501,218 @@ async def get_booking(
         account, context = await resolved_package(ctx, client, year, country)
         booking = await client.account(account.country_code, account.year).bookings.get(id)
         return {"context": context, "data": {"booking": booking.model_dump(mode="json")}}
+
+    return await run(ctx, build)
+
+
+@mcp.tool(title="List bookamat inventories", annotations=READ_ONLY)
+async def list_inventories(
+    ctx: SessionContext,
+    filters: Annotated[
+        InventoryFilters | None,
+        Field(description="Narrow the list; every filter is optional, all combine with AND."),
+    ] = None,
+    ordering: Annotated[
+        list[InventoryOrdering] | None,
+        Field(
+            description="Fields to sort by, ascending, the first first. bookamat documents no"
+            ' order without it: pass e.g. ["id"] when paging.'
+        ),
+    ] = None,
+    limit: Annotated[int, Field(ge=1, le=100, description="Inventories per page, 1 to 100.")] = 25,
+    page: Annotated[int, Field(ge=1, description="The page to return, counted from 1.")] = 1,
+    year: Year = None,
+    country: Country = None,
+) -> Annotated[CallToolResult, InventoriesResult]:
+    """List one page of the user's inventories (Anlagen) in one bookamat package.
+
+    Inventories are assets written off over several years. `context` names the package
+    used and gives `count` (all matching inventories), `page`, `next_page` and
+    `previous_page` (`null` at either end). Always read fresh from bookamat, never
+    cached.
+
+    In the result: `deductibility_type` is the depreciation type ("Linear",
+    "Degressiv", "Sofortabschreibung" or "Keine Abnutzung"); `amounts` hold the
+    depreciation per year, as bookamat computes it. Amounts are net decimal strings in
+    euros; `date_disposal` is `null` while the inventory is in use; `""` marks a text
+    field that isn't set.
+    """
+
+    async def build(client: AsyncClient) -> dict[str, Any]:
+        account, context = await resolved_package(ctx, client, year, country)
+        inventories = client.account(account.country_code, account.year).inventories
+        found = await inventories.list(ordering=ordering, limit=limit, page=page, **(filters or {}))
+        return {
+            "context": {**context, **page_context(found)},
+            "data": {"inventories": [item.model_dump(mode="json") for item in found.results]},
+        }
+
+    return await run(ctx, build)
+
+
+@mcp.tool(title="Get a bookamat inventory", annotations=READ_ONLY)
+async def get_inventory(
+    ctx: SessionContext,
+    id: Annotated[
+        int, Field(description="The inventory's id; it must belong to the package used.")
+    ],
+    year: Year = None,
+    country: Country = None,
+) -> Annotated[CallToolResult, InventoryResult]:
+    """Get one inventory (Anlage) by `id` from one bookamat package.
+
+    Inventories are assets written off over several years. `context` names the package
+    used. Always read fresh from bookamat, never cached.
+
+    In the result: `deductibility_type` is the depreciation type ("Linear",
+    "Degressiv", "Sofortabschreibung" or "Keine Abnutzung"); `amounts` hold the
+    depreciation per year, as bookamat computes it. Amounts are net decimal strings in
+    euros; `date_disposal` is `null` while the inventory is in use; `""` marks a text
+    field that isn't set.
+    """
+
+    async def build(client: AsyncClient) -> dict[str, Any]:
+        account, context = await resolved_package(ctx, client, year, country)
+        inventory = await client.account(account.country_code, account.year).inventories.get(id)
+        return {"context": context, "data": {"inventory": inventory.model_dump(mode="json")}}
+
+    return await run(ctx, build)
+
+
+Kind = Annotated[
+    AttachmentKind,
+    Field(description='Whose attachments: "booking" (default) or "inventory".'),
+]
+"""The ``kind`` parameter of the attachment tools."""
+
+AttachmentId = Annotated[
+    int,
+    Field(
+        description="The attachment's id, as the booking or inventory lists it under"
+        " `attachments`; it must be of the `kind` given."
+    ),
+]
+"""The ``id`` parameter of ``get_attachment`` and ``download_attachment``."""
+
+
+@mcp.tool(title="List bookamat attachments", annotations=READ_ONLY)
+async def list_attachments(
+    ctx: SessionContext,
+    kind: Kind = "booking",
+    owner: Annotated[
+        int | None,
+        Field(
+            description="The booking's id (`kind` \"booking\") or the inventory's (`kind`"
+            ' "inventory"): only its attachments. Leave it out to list all of the kind.'
+        ),
+    ] = None,
+    ordering: Annotated[
+        list[Literal["id", "owner", "name", "size"]] | None,
+        Field(
+            description="Fields to sort by, ascending, the first first; `owner` is the booking's"
+            ' or inventory\'s id. bookamat documents no order without it: pass e.g. ["id"]'
+            " when paging."
+        ),
+    ] = None,
+    limit: Annotated[int, Field(ge=1, le=100, description="Attachments per page, 1 to 100.")] = 25,
+    page: Annotated[int, Field(ge=1, description="The page to return, counted from 1.")] = 1,
+    year: Year = None,
+    country: Country = None,
+) -> Annotated[CallToolResult, AttachmentsResult]:
+    """List one page of the files attached to bookings or inventories in one bookamat package.
+
+    Without their content: `name` is the file name, `size` its size in bytes;
+    `download_attachment` returns the file. `context` names the package used and gives
+    `count` (all matching attachments), `page`, `next_page` and `previous_page` (`null`
+    at either end). Always read fresh from bookamat, never cached.
+    """
+
+    async def build(client: AsyncClient) -> dict[str, Any]:
+        account, context = await resolved_package(ctx, client, year, country)
+        package = client.account(account.country_code, account.year)
+        found: AsyncPage[BookingAttachment] | AsyncPage[InventoryAttachment]
+        if kind == "booking":
+            found = await package.booking_attachments.list(
+                booking=owner,
+                ordering=[f if f != "owner" else "booking" for f in ordering or []],
+                limit=limit,
+                page=page,
+            )
+        else:
+            found = await package.inventory_attachments.list(
+                inventory=owner,
+                ordering=[f if f != "owner" else "inventory" for f in ordering or []],
+                limit=limit,
+                page=page,
+            )
+        return {
+            "context": {**context, **page_context(found)},
+            "data": {
+                "kind": kind,
+                "attachments": [item.model_dump(mode="json") for item in found.results],
+            },
+        }
+
+    return await run(ctx, build)
+
+
+@mcp.tool(title="Get a bookamat attachment", annotations=READ_ONLY)
+async def get_attachment(
+    ctx: SessionContext,
+    id: AttachmentId,
+    kind: Kind = "booking",
+    year: Year = None,
+    country: Country = None,
+) -> Annotated[CallToolResult, AttachmentResult]:
+    """Get one file attached to a booking or an inventory, by `id`, without its content.
+
+    `name` is the file name, `size` its size in bytes; `download_attachment` returns
+    the file. `context` names the package used. Always read fresh from bookamat,
+    never cached.
+    """
+
+    async def build(client: AsyncClient) -> dict[str, Any]:
+        account, context = await resolved_package(ctx, client, year, country)
+        package = client.account(account.country_code, account.year)
+        attachments = (
+            package.booking_attachments if kind == "booking" else package.inventory_attachments
+        )
+        attachment = await attachments.get(id)
+        return {
+            "context": context,
+            "data": {"kind": kind, "attachment": attachment.model_dump(mode="json")},
+        }
+
+    return await run(ctx, build)
+
+
+@mcp.tool(title="Download a bookamat attachment", annotations=READ_ONLY)
+async def download_attachment(
+    ctx: SessionContext,
+    id: AttachmentId,
+    kind: Kind = "booking",
+    year: Year = None,
+    country: Country = None,
+) -> Annotated[CallToolResult, DownloadResult]:
+    """Download one file attached to a booking or an inventory, by `id`.
+
+    Returns the attachment with `mimetype` (e.g. "application/pdf", "image/jpeg") and
+    `file`, the content Base64-encoded; check `size` (bytes) first with
+    `get_attachment` or `list_attachments` before downloading a large file. `context`
+    names the package used. Always read fresh from bookamat, never cached.
+    """
+
+    async def build(client: AsyncClient) -> dict[str, Any]:
+        account, context = await resolved_package(ctx, client, year, country)
+        package = client.account(account.country_code, account.year)
+        attachments = (
+            package.booking_attachments if kind == "booking" else package.inventory_attachments
+        )
+        attachment = await attachments.download(id)
+        return {
+            "context": context,
+            "data": {"kind": kind, "attachment": attachment.model_dump(mode="json")},
+        }
 
     return await run(ctx, build)
 
