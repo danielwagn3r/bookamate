@@ -55,11 +55,21 @@ select = [
     "RUF",          # ruff-specific
     "T20",          # print: stdout belongs to the MCP protocol
     "TID",          # tidy imports: package boundaries (see per-package configs)
+    "D",            # pydocstyle: docstrings (CODING_STANDARDS.md, "Docstrings")
 ]
+ignore = [
+    "D105",  # magic methods (__repr__, __aenter__, ...) say what Python says they do
+    "D107",  # __init__: its arguments are documented in the class docstring or __init__'s own
+]
+
+[tool.ruff.lint.pydocstyle]
+convention = "google"
 
 [tool.ruff.lint.per-file-ignores]
 # scripts/ are developer tools run in a terminal, not part of a package.
 "scripts/**" = ["T20"]
+# A test's name is its specification; a docstring would repeat it.
+"packages/*/tests/**" = ["D1"]
 
 # Local SonarQube analysis: uv run pytest --cov --cov-report=xml && uv run --env-file .env pysonar
 # SONAR_HOST_URL and SONAR_TOKEN come from .env (see .env.example), never from this file.

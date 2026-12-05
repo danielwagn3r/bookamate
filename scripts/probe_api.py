@@ -64,7 +64,7 @@ type Pages = dict[str, bytes]
 
 
 class RateLimited(Exception):
-    pass
+    """bookamat answered ``429``; the probe stops rather than wait."""
 
 
 def documented_paths(upstream: Path) -> dict[str, list[str]]:
@@ -83,8 +83,10 @@ def documented_paths(upstream: Path) -> dict[str, list[str]]:
 
 
 def list_path(path: str) -> str:
-    """Return the list path a ``{id}`` path belongs to: ``/bookings/{id}/restore/`` →
-    ``/bookings/``."""
+    """Return the list path a ``{id}`` path belongs to.
+
+    For example ``/bookings/{id}/restore/`` → ``/bookings/``.
+    """
     return path.split("{id}")[0]
 
 
@@ -104,6 +106,11 @@ class Probe:
         self.count = 0
 
     def request(self, method: str, path: str) -> tuple[int, dict[str, str], bytes]:
+        """Send one request after the delay; return status, headers and body.
+
+        Raises:
+            RateLimited: If bookamat answers ``429``.
+        """
         if self.count:
             time.sleep(self.delay)
         self.count += 1
@@ -173,12 +180,16 @@ def shape(value: Any) -> Shape:
 
 
 def alternatives(item: Shape) -> list[Shape]:
+    """``item`` itself, or each alternative of an ``anyOf``."""
     return list(item["anyOf"]) if isinstance(item, dict) and "anyOf" in item else [item]
 
 
 def merge(first: Shape, second: Shape) -> Shape:
-    """Return the shape that covers both: objects and lists merged, other kinds side by
-    side under ``anyOf``. A key missing from one object gets the alternative ``missing``."""
+    """Return the shape that covers both.
+
+    Objects and lists are merged, other kinds side by side under ``anyOf``. A key
+    missing from one object gets the alternative ``missing``.
+    """
     every = alternatives(first) + alternatives(second)
     labels = sorted({item for item in every if isinstance(item, str)})
     objects = [item["object"] for item in every if isinstance(item, dict) and "object" in item]
@@ -235,6 +246,7 @@ def reduce(
 
 
 def first_id(body: bytes) -> str | None:
+    """The ``id`` of a list's first result, to probe its item path; ``None`` if empty."""
     try:
         results: list[dict[str, Any]] = json.loads(body).get("results") or []
     except ValueError, AttributeError:
@@ -300,6 +312,7 @@ def run(probe: Probe, pages: dict[str, list[str]], package: str | None) -> Pages
 
 
 def read_pages(folder: Path | None) -> Pages:
+    """Read a probe's pages by name; none if there is no folder."""
     if folder is None:
         return {}
     return {path.stem: path.read_bytes() for path in folder.glob("*.json")}
@@ -320,8 +333,10 @@ def write_folder(target: Path, name: str, pages: Pages) -> Path:
 
 
 def report(old: Pages, new: Pages) -> bool:
-    """Print what changed from ``old`` to ``new``, with a diff of each changed page;
-    return whether anything did."""
+    """Print what changed from ``old`` to ``new``; return whether anything did.
+
+    Each changed page gets a diff.
+    """
     diff = compare(old, new)
     for label, group in zip(diff._fields, diff, strict=True):
         if group:
@@ -340,6 +355,7 @@ def report(old: Pages, new: Pages) -> bool:
 
 
 def main() -> int:
+    """Probe the live API and write or report the result; return the exit status."""
     parser = argparse.ArgumentParser(
         description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter
     )
