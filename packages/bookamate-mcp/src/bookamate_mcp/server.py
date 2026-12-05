@@ -327,30 +327,41 @@ BookingKind = Literal["booked", "open", "deleted", "imported"]
 @mcp.tool(title="List bookamat bookings", annotations=READ_ONLY)
 async def list_bookings(
     ctx: SessionContext,
-    kind: BookingKind = "booked",
-    filters: BookingFilters | None = None,
-    ordering: list[BookingOrdering] | None = None,
-    limit: Annotated[int, Field(ge=1, le=100)] = 25,
-    page: Annotated[int, Field(ge=1)] = 1,
-    year: int | None = None,
-    country: str | None = None,
+    kind: Annotated[
+        BookingKind,
+        Field(
+            description='The list: "booked" (default), "open" (no `date` yet), "deleted"'
+            ' or "imported" (not yet edited).'
+        ),
+    ] = "booked",
+    filters: Annotated[
+        BookingFilters | None,
+        Field(description="Narrow the list; every filter is optional, all combine with AND."),
+    ] = None,
+    ordering: Annotated[
+        list[BookingOrdering] | None,
+        Field(
+            description="Fields to sort by, ascending, the first first. Without it, bookamat"
+            ' sorts by `date` with no defined order among equal dates: pass e.g. ["date",'
+            ' "id"] when paging.'
+        ),
+    ] = None,
+    limit: Annotated[int, Field(ge=1, le=100, description="Bookings per page, 1 to 100.")] = 25,
+    page: Annotated[int, Field(ge=1, description="The page to return, counted from 1.")] = 1,
+    year: Year = None,
+    country: Country = None,
 ) -> Annotated[CallToolResult, BookingsResult]:
     """List one page of the user's bookings (Buchungen) in one bookamat package.
 
-    ``kind`` picks the list: "booked" (default), "open", "deleted" or "imported".
-    ``filters`` narrow it (all optional, combined with AND); ``ordering`` sorts by one
-    or more fields, ascending. Without ``ordering``, bookamat sorts by ``date`` with
-    no defined order among equal dates: pass e.g. ``["date", "id"]`` when paging.
-    ``limit`` bookings per page (1 to 100), ``page`` counted from 1; ``context`` gives
-    ``count`` (all matching bookings), ``next_page`` and ``previous_page`` (``null``
-    at either end). Year and country default as in ``list_user_settings``.
-    Always read fresh from bookamat, never cached.
+    `context` names the package used and gives `count` (all matching bookings), `page`,
+    `next_page` and `previous_page` (`null` at either end). Always read fresh from
+    bookamat, never cached.
 
-    Codes in the result: ``status`` "1" booked (gebucht), "2" open (offen, no
-    ``date`` yet), "3" deleted (gelöscht), "4" imported (importiert, not yet edited);
-    per amount ``group`` "1" income (Einnahme), "2" expense (Ausgabe). Amounts are
-    decimal strings in euros, gross unless named otherwise, negative for credit
-    notes; ``""`` marks a text field that isn't set.
+    Codes in the result: `status` "1" booked (gebucht), "2" open (offen, no `date`
+    yet), "3" deleted (gelöscht), "4" imported (importiert, not yet edited); per
+    amount `group` "1" income (Einnahme), "2" expense (Ausgabe). Amounts are decimal
+    strings in euros, gross unless named otherwise, negative for credit notes; `""`
+    marks a text field that isn't set.
     """
 
     async def build(client: AsyncClient) -> dict[str, Any]:

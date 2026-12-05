@@ -170,8 +170,8 @@ type BookingTagOrdering = Literal["id", "booking", "tag", "name"]
 class BookingFilters(TypedDict, total=False):
     """The filters of every booking list (bookings.txt, "Filter"); all are optional.
 
-    ``_from``/``_until`` and ``_min``/``_max`` bound a range, inclusive;
-    ``_contains`` matches part of the text, ignoring case.
+    Fields ending in _from and _until, or _min and _max, bound a range, inclusive;
+    those ending in _contains match part of the text, ignoring case.
     """
 
     group: AmountGroup
@@ -183,27 +183,39 @@ class BookingFilters(TypedDict, total=False):
     date: date
     """The booking date."""
     date_from: date
+    """The booking date, on or after."""
     date_until: date
+    """The booking date, on or before."""
     date_invoice: date
     """The invoice date."""
     date_invoice_from: date
+    """The invoice date, on or after."""
     date_invoice_until: date
+    """The invoice date, on or before."""
     date_delivery: date
     """The delivery date."""
     date_delivery_from: date
+    """The delivery date, on or after."""
     date_delivery_until: date
+    """The delivery date, on or before."""
     date_order: date
     """The order date."""
     date_order_from: date
+    """The order date, on or after."""
     date_order_until: date
+    """The order date, on or before."""
     amount: Decimal
     """The gross amount."""
     amount_min: Decimal
+    """The gross amount, at least."""
     amount_max: Decimal
+    """The gross amount, at most."""
     amount_after_tax: Decimal
     """The net amount."""
     amount_after_tax_min: Decimal
+    """The net amount, at least."""
     amount_after_tax_max: Decimal
+    """The net amount, at most."""
     bankaccount: int
     """A bank account's id."""
     costaccount: int
@@ -215,9 +227,9 @@ class BookingFilters(TypedDict, total=False):
     foreign_business_base: int
     """A foreign business base's id."""
     country_dep: str
-    """Country of departure, a Country Code in upper case (e.g. ``"DE"``)."""
+    """Country of departure, a Country Code in upper case (e.g. "DE")."""
     country_rec: str
-    """Member state of consumption, a Country Code in upper case (e.g. ``"DE"``)."""
+    """Member state of consumption, a Country Code in upper case (e.g. "DE")."""
     tag: int
     """A tag's id (not a tag assignment's)."""
     vatin: str
