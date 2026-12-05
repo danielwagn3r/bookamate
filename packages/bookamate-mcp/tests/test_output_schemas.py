@@ -8,13 +8,13 @@ defines them), since ``jsonschema`` enforces them only with extra packages.
 
 import re
 from datetime import date, datetime
-from typing import Any
+from typing import Any, get_args
 
 import pytest
 from jsonschema import Draft202012Validator, FormatChecker
 from mcp import Client
 
-from bookamate_mcp.server import mcp
+from bookamate_mcp.server import ConfigurationKind, mcp
 
 FORMATS = FormatChecker(formats=())
 
@@ -47,6 +47,7 @@ CALLS: list[tuple[str, dict[str, Any]]] = [
     ("get_booking", {"id": 6782}),
     ("get_booking", {"id": 6792}),
     ("refresh_configuration", {}),
+    *[("lookup_configuration", {"kind": kind}) for kind in get_args(ConfigurationKind)],
 ]
 
 

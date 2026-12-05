@@ -20,6 +20,7 @@ from fastapi.responses import HTMLResponse, JSONResponse
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
 from bookamate_mock._bookings import NotMocked, initial_bookings, select, tag_assignments
+from bookamate_mock._configuration import CONFIGURATION_PATHS, initial_configuration
 
 API_PREFIX = "/api/v1"
 
@@ -100,6 +101,7 @@ class MockState:
         self.accounts: list[dict[str, Any]] = []
         self.settings: dict[str, list[dict[str, Any]]] = {}
         self.bookings: dict[str, list[dict[str, Any]]] = {}
+        self.configuration: dict[str, dict[str, list[dict[str, Any]]]] = {}
         self.errors: deque[JSONResponse] = deque()
         self.delays: deque[float] = deque()
         self.in_flight: set[str] = set()
@@ -123,6 +125,10 @@ class MockState:
         # select by status. Only /at/2026/ has bookings.
         self.bookings = {account["url"]: [] for account in _ACCOUNTS}
         self.bookings["/at/2026/"] = initial_bookings()
+        # Exemptions, predefined lists and preferences: the same in every package.
+        self.configuration = {
+            account["url"]: initial_configuration(account["id"]) for account in _ACCOUNTS
+        }
         self.errors.clear()
         self.delays.clear()
         self.requests = []
@@ -158,6 +164,17 @@ class MockState:
         if bookings is None:
             raise NoPackage(year)
         return bookings
+
+    def configuration_list(self, country: str, year: int, path: str) -> list[dict[str, Any]]:
+        """The configuration list at ``path`` within the package, e.g. ``"preferences/tags/"``.
+
+        Raises:
+            NoPackage: If the user has no Account for ``country`` and ``year``.
+        """
+        package = self.configuration.get(f"/{country}/{year}/")
+        if package is None:
+            raise NoPackage(year)
+        return package[path]
 
     def no_package(self, year: int) -> Response:
         """The answer for a ``/<country>/<year>/`` URL the user has no Account for.
@@ -325,6 +342,11 @@ def create_app() -> FastAPI:
             return state.no_package(year)
         return _detail(settings, id)
 
+    # Exemptions (user.txt), the predefined lists (configuration.txt) and the
+    # preferences (one upstream page each): a list and a detail URL per path.
+    for path in CONFIGURATION_PATHS:
+        _add_configuration_list(app, state, path)
+
     # bookings.txt: the four lists by status, all with the same filters and ordering.
     for kind, status in (("", "1"), ("open/", "2"), ("deleted/", "3"), ("imported/", "4")):
         _add_booking_list(app, state, kind, status)
@@ -355,6 +377,22 @@ def create_app() -> FastAPI:
         return _detail(bookings, id)
 
     return app
+
+
+def _add_configuration_list(app: FastAPI, state: MockState, path: str) -> None:
+    """Serve the list and detail URL of the configuration list at ``path``."""
+
+    @app.get(f"{API_PREFIX}/{{country}}/{{year}}/{path}")
+    async def list_configuration(  # pyright: ignore[reportUnusedFunction]
+        request: Request, country: str, year: int
+    ) -> Response:
+        return _page(request, state.configuration_list(country, year, path))
+
+    @app.get(f"{API_PREFIX}/{{country}}/{{year}}/{path}{{id}}/")
+    async def get_configuration(  # pyright: ignore[reportUnusedFunction]
+        country: str, year: int, id: int
+    ) -> Response:
+        return _detail(state.configuration_list(country, year, path), id)
 
 
 def _add_booking_list(app: FastAPI, state: MockState, kind: str, status: str) -> None:

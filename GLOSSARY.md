@@ -31,6 +31,13 @@ The Country Code to use when none is explicitly provided by the caller: the one 
 **Setting**:
 A user's default configuration for a package, including tax and deductibility defaults (Grundeinstellung).
 
+**Preference**:
+An item of the user's own configuration in a package, under `/preferences/`: a bank account, an activated cost or purchase tax account, a cost centre, a tag or a foreign business base. Bookings refer to preferences by id.
+_Avoid_: setting (that is the Grundeinstellung)
+
+**Predefined account**:
+A cost or purchase tax account bookamat offers in a package, under `/configuration/`, whether the user activated it or not (vordefiniertes Steuerkonto, Umsatzsteuerkonto). Activating one makes a Preference with its own id.
+
 **User Account**:
 The list of packages a user has access to, returned by /user/accounts/.
 

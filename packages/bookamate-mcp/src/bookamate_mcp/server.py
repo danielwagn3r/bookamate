@@ -23,7 +23,7 @@ from mcp.server.mcpserver import Context, MCPServer
 from mcp.types import CallToolResult, TextContent, ToolAnnotations
 from pydantic import Field
 
-from bookamate_mcp._cache import Cached, ConfigurationCache
+from bookamate_mcp._cache import Cached, ConfigurationCache, ListSource
 from bookamate_mcp._resolve import resolve_account
 
 
@@ -380,13 +380,106 @@ async def get_booking(
 async def refresh_configuration(ctx: SessionContext) -> RefreshResult:
     """Forget the user's configuration cached for this session.
 
-    ``list_user_accounts`` and ``list_user_settings`` answer from a cache for up to 15
-    minutes, and the defaults for year and country come from it too.
+    ``list_user_accounts``, ``list_user_settings`` and ``lookup_configuration`` answer
+    from a cache for up to 15 minutes, and the defaults for year and country come
+    from it too.
     Call this after the user changed their packages or settings in bookamat; the next
     calls fetch them again. Calls nothing in bookamat itself. ``cleared`` names the
     API paths whose answers were forgotten.
     """
     return {"data": {"cleared": await cache(ctx).clear()}}
+
+
+# Each kind is the name of its resource on the Account client.
+ConfigurationKind = Literal[
+    "bank_accounts",
+    "cost_accounts",
+    "purchasetax_accounts",
+    "cost_centres",
+    "tags",
+    "foreign_business_bases",
+    "predefined_cost_accounts",
+    "predefined_purchasetax_accounts",
+    "deductibility_types",
+    "exemptions",
+]
+
+SEARCHED_FIELDS = ("name", "section", "vatin")
+"""The fields ``search`` looks in, where an item has them."""
+
+
+class LookupData(TypedDict):
+    """The entries of one configuration kind."""
+
+    kind: ConfigurationKind
+    count: int
+    """How many entries ``items`` holds: all of the kind, or those ``search`` matched."""
+    items: list[dict[str, Any]]
+
+
+class LookupResult(TypedDict):
+    """The result of ``lookup_configuration``: the package and cache, then the entries."""
+
+    context: PackageContext
+    data: LookupData
+
+
+def matches(item: dict[str, Any], search: str) -> bool:
+    """Whether ``search`` occurs in one of the item's ``SEARCHED_FIELDS``, case ignored."""
+    needle = search.casefold()
+    return any(needle in str(item.get(field, "")).casefold() for field in SEARCHED_FIELDS)
+
+
+@mcp.tool(title="Look up bookamat configuration", annotations=READ_ONLY)
+async def lookup_configuration(
+    ctx: SessionContext,
+    kind: ConfigurationKind,
+    search: str | None = None,
+    year: int | None = None,
+    country: str | None = None,
+) -> Annotated[CallToolResult, LookupResult]:
+    """Look up the user's configuration in one bookamat package, e.g. to find an id by name.
+
+    ``kind`` picks what to list:
+
+    - The user's own, whose ids bookings use: "bank_accounts" (Zahlungsmittelkonten),
+      "cost_accounts" (Steuerkonten), "purchasetax_accounts" (Umsatzsteuerkonten),
+      "cost_centres" (Kostenstellen), "tags", "foreign_business_bases"
+      (Betriebsstätten, by ``vatin``).
+    - What bookamat offers, activated or not: "predefined_cost_accounts" (over 100),
+      "predefined_purchasetax_accounts", "deductibility_types" (depreciation types
+      for inventories; their ids differ per year).
+    - "exemptions": the package's tax exemptions (Freibeträge), one entry with one
+      amount per income tax return index (``exemption_9221`` …).
+
+    ``search`` keeps only entries whose ``name``, ``section`` or ``vatin`` contains it,
+    case ignored; without it, every entry of the kind is returned. Year and country
+    default as in ``list_user_settings``. Cached for up to 15 minutes per kind and
+    package (``context.cached_at``, ``stale`` as in ``list_user_accounts``);
+    ``refresh_configuration`` fetches them again sooner.
+
+    Codes in the result: ``group`` of cost and purchase tax accounts "1" income
+    (Einnahme), "2" expense (Ausgabe). Amounts and percentages are decimal strings;
+    ``null`` percentages on a cost account mean any value is allowed. A cost
+    account's ``costaccount`` (and a purchase tax account's ``purchasetaxaccount``)
+    is the id of the predefined one it activates; ``counter_*`` count the bookings
+    and templates using an entry.
+    """
+
+    async def build(client: AsyncClient) -> dict[str, Any]:
+        account, context = await resolved_package(ctx, client, year, country)
+        package = client.account(account.country_code, account.year)
+        resource: ListSource[Any] = getattr(package, kind)
+        cached = await cache(ctx).list(resource)
+        items = [item.model_dump(mode="json") for item in cached.value]
+        if search:
+            items = [item for item in items if matches(item, search)]
+        return {
+            "context": {**context, **cache_context(cached)},
+            "data": {"kind": kind, "count": len(items), "items": items},
+        }
+
+    return await run(ctx, build)
 
 
 def main() -> None:
