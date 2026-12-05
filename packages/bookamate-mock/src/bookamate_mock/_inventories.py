@@ -8,7 +8,6 @@ unset strings.
 import copy
 from typing import Any
 
-from bookamate_mock._bookings import assignments
 from bookamate_mock._select import Selection, by_id
 
 # inventories.txt, "Liste der Anlagen": the two examples, moved from 2015 to 2026.
@@ -121,8 +120,3 @@ INVENTORY_TAGS = Selection(
     ordering=("id", "inventory", "tag", "name"),
     default="id",
 )
-
-
-def inventory_tags(inventories: list[dict[str, Any]]) -> list[dict[str, Any]]:
-    """Every tag of every inventory, as ``/inventories/tags/`` lists them (by id)."""
-    return assignments(inventories, "tags", "inventory")

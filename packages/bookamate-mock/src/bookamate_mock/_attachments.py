@@ -8,16 +8,10 @@ upstream example's content, ``"bookamat test"``.
 import mimetypes
 from typing import Any
 
-from bookamate_mock._bookings import assignments
 from bookamate_mock._select import Selection, by_id
 
 # attachments_*.txt, "Buchungsanhang Download": the example's ``file``.
 _CONTENT = "Ym9va2FtYXQgdGVzdA=="
-
-
-def attachments(owners: list[dict[str, Any]], owner: str) -> list[dict[str, Any]]:
-    """Every attachment of the bookings or inventories ``owners``, with ``owner``'s id."""
-    return assignments(owners, "attachments", owner)
 
 
 def download(attachment: dict[str, Any]) -> dict[str, Any]:

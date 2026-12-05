@@ -20,9 +20,9 @@ naming another tool's description, and each parameter described in its own
 import json
 from collections.abc import AsyncGenerator, Awaitable, Callable
 from contextlib import asynccontextmanager
-from typing import Annotated, Any, Literal, TypedDict
+from typing import Annotated, Any, Literal, Protocol, TypedDict
 
-from bookamate import AsyncClient, AsyncPage, BookamatError
+from bookamate import AsyncAccountClient, AsyncClient, AsyncPage, BookamatError
 from bookamate.models import (
     Account,
     Booking,
@@ -595,6 +595,25 @@ AttachmentId = Annotated[
 """The ``id`` parameter of ``get_attachment`` and ``download_attachment``."""
 
 
+class AttachmentSource(Protocol):
+    """What ``get_attachment`` and ``download_attachment`` use of either kind's resource."""
+
+    async def get(self, id: int) -> BookingAttachment | InventoryAttachment:
+        """The attachment with ``id``, without its file."""
+        ...
+
+    async def download(self, id: int) -> BookingAttachmentDownload | InventoryAttachmentDownload:
+        """The attachment with ``id`` and its file."""
+        ...
+
+
+def attachments_of(package: AsyncAccountClient, kind: AttachmentKind) -> AttachmentSource:
+    """The package's attachments of ``kind``."""
+    return {"booking": package.booking_attachments, "inventory": package.inventory_attachments}[
+        kind
+    ]
+
+
 @mcp.tool(title="List bookamat attachments", annotations=READ_ONLY)
 async def list_attachments(
     ctx: SessionContext,
@@ -674,10 +693,7 @@ async def get_attachment(
     async def build(client: AsyncClient) -> dict[str, Any]:
         account, context = await resolved_package(ctx, client, year, country)
         package = client.account(account.country_code, account.year)
-        attachments = (
-            package.booking_attachments if kind == "booking" else package.inventory_attachments
-        )
-        attachment = await attachments.get(id)
+        attachment = await attachments_of(package, kind).get(id)
         return {
             "context": context,
             "data": {"kind": kind, "attachment": attachment.model_dump(mode="json")},
@@ -705,10 +721,7 @@ async def download_attachment(
     async def build(client: AsyncClient) -> dict[str, Any]:
         account, context = await resolved_package(ctx, client, year, country)
         package = client.account(account.country_code, account.year)
-        attachments = (
-            package.booking_attachments if kind == "booking" else package.inventory_attachments
-        )
-        attachment = await attachments.download(id)
+        attachment = await attachments_of(package, kind).download(id)
         return {
             "context": context,
             "data": {"kind": kind, "attachment": attachment.model_dump(mode="json")},

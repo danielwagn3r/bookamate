@@ -2,7 +2,6 @@
 
 from bookamate.models.accounts import Account
 from bookamate.models.attachments import (
-    AttachmentFile,
     BookingAttachment,
     BookingAttachmentDownload,
     BookingAttachmentOrdering,
@@ -55,7 +54,6 @@ __all__ = [
     "Amount",
     "AmountGroup",
     "AssignedTag",
-    "AttachmentFile",
     "AttachmentReference",
     "BankAccount",
     "Booking",

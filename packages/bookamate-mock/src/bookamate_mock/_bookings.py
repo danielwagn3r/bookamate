@@ -183,17 +183,3 @@ BOOKING_TAGS = Selection(
     ordering=("id", "booking", "tag", "name"),
     default="id",
 )
-
-
-def tag_assignments(bookings: list[dict[str, Any]]) -> list[dict[str, Any]]:
-    """Every tag of every booking, as ``/bookings/tags/`` lists them (by id)."""
-    return assignments(bookings, "tags", "booking")
-
-
-def assignments(owners: list[dict[str, Any]], field: str, owner: str) -> list[dict[str, Any]]:
-    """Every entry of each owner's ``field`` with the owner's id as ``owner``, by id.
-
-    E.g. a booking's ``tags`` as ``/bookings/tags/`` lists them, with ``booking``.
-    """
-    found = [{**entry, owner: item["id"]} for item in owners for entry in item[field]]
-    return sorted(found, key=lambda entry: entry["id"])
