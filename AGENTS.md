@@ -65,6 +65,8 @@ Credentials live only in the root `.env`. Reference them by variable name (`uv r
 
 Commit on the feature branch and leave pushing to the maintainer: they review commits locally and often amend or rewrite them before pushing. Push only when asked, and check `git log` and `git status` first when adding commits to a branch they may have reviewed or changed locally.
 
+A change beyond the issue's scope (e.g. to another tool or resource) goes in its own commit on the same branch, one per tool or resource, without the issue's number.
+
 Name branches `<prefix>/<issue-number>-<short-kebab-description>` (omit the number when there's no issue), e.g. `feature/12-list-bookings`.
 
 | Prefix | Use for |
