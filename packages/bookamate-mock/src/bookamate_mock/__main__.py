@@ -9,6 +9,7 @@ from bookamate_mock.app import API_PREFIX, create_app
 
 
 def main() -> None:
+    """Entry point of ``bookamate-mock``."""
     parser = argparse.ArgumentParser(description="Serve a local mock of the bookamat API.")
     parser.add_argument("--host", default="127.0.0.1")
     parser.add_argument("--port", type=int, default=8000)

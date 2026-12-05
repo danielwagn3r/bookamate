@@ -50,7 +50,7 @@ PARALLEL = (
 
 @pytest.fixture(autouse=True)
 def _no_backoff() -> Iterator[None]:  # pyright: ignore[reportUnusedFunction]
-    """stamina's testing mode: no waits; the client's own number of attempts."""
+    """Run stamina in testing mode: no waits, the client's own number of attempts."""
     with stamina.set_testing(True, attempts=100, cap=True):
         yield
 

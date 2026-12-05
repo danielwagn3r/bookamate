@@ -225,6 +225,7 @@ def compare(model: type[BaseModel], fields: dict[str, Shape]) -> list[str]:
 
 
 def describe(shape: Shape) -> str:
+    """Name ``shape``'s kind for the report: a JSON type, ``object``, ``list`` or a union."""
     wrapper = as_dict(shape)
     if wrapper is None:
         return str(shape)
@@ -238,6 +239,7 @@ def _type_name(annotation: Any) -> str:
 
 
 def main() -> int:
+    """Compare the models with the probe; return 1 if any differ, 2 without a probe."""
     parser = argparse.ArgumentParser(description=(__doc__ or "").split("\n\n")[0])
     parser.add_argument("--probe", type=Path, default=PROBE, help="probe folder to compare with")
     folder: Path = parser.parse_args().probe

@@ -48,6 +48,8 @@ READ_ONLY = ToolAnnotations(read_only_hint=True, open_world_hint=True)
 
 
 class AccountsData(TypedDict):
+    """The user's Accounts: bookamat's total and the first page."""
+
     count: int
     accounts: list[Account]
 
@@ -67,16 +69,25 @@ class PackageContext(TypedDict):
 
 
 class SettingsData(TypedDict):
+    """The package's Settings: bookamat's total and the first page."""
+
     count: int
     settings: list[Setting]
 
 
 class SettingsResult(TypedDict):
+    """The result of ``list_user_settings``: the package used, then its Settings.
+
+    Per-package, so ``context`` names the package (ADR 0006).
+    """
+
     context: PackageContext
     data: SettingsData
 
 
 class RefreshData(TypedDict):
+    """What ``refresh_configuration`` forgot."""
+
     cleared: list[str]
 
 
