@@ -10,10 +10,14 @@ list and detail URL:
   the model lacks, read-only or not, types that don't fit, and a ``max_length`` the
   model declares differently.
 
+A writable field that no GET answer sends is write-only (OPTIONS can't say so), e.g. an
+attachment's ``file``: if the model lacks it, it is named in a line of its own instead
+of counted as a difference. Without GET answers it is compared like any other field.
+
 Local files only; it sends no request.
 
-A difference is either fixed in the model or recorded as a Deviation in the
-resource's notes (``docs/bookamat-api/<resource>.md``).
+The exit code is 1 if any model differs. A difference is either fixed in the model
+or recorded as a Deviation in the resource's notes (``docs/bookamat-api/<resource>.md``).
 
 Usage:
     uv run python scripts/check_models.py
@@ -23,6 +27,7 @@ import argparse
 import re
 import sys
 import types
+from collections.abc import Set
 from datetime import date, datetime
 from decimal import Decimal
 from enum import Enum
@@ -137,14 +142,37 @@ DRF_TYPES: dict[str, Shape] = {
 }
 
 
-def compare_write(model: type[BaseModel], schema: dict[str, dict[str, Any]]) -> list[str]:
-    """The differences between ``model`` and the write schema from OPTIONS."""
+def write_only(schema: dict[str, dict[str, Any]], shapes: list[dict[str, Shape]]) -> set[str]:
+    """The writable fields of ``schema`` that no GET answer in ``shapes`` sends.
+
+    OPTIONS has no mark for write-only fields (Django REST Framework's metadata knows
+    only ``read_only``), e.g. an attachment's ``file``, which writes take and no read
+    answers. Without GET answers nothing shows that a field is write-only: none.
+    """
+    if not shapes:
+        return set()
+    sent = {name for fields in shapes for name in fields}
+    return {name for name, spec in schema.items() if not spec.get("read_only")} - sent
+
+
+def compare_write(
+    model: type[BaseModel],
+    schema: dict[str, dict[str, Any]],
+    write_only_fields: Set[str] = frozenset(),
+) -> list[str]:
+    """The differences between ``model`` and the write schema from OPTIONS.
+
+    A field of ``write_only_fields`` the model lacks is no difference: reads don't
+    send it. If the model has it, it is compared like any other.
+    """
     lines: list[str] = []
     model_fields = model.model_fields
     for name, spec in schema.items():
         kind = spec.get("type", "?")
         access = "read-only" if spec.get("read_only") else "writable"
         if name not in model_fields:
+            if name in write_only_fields:
+                continue
             lines.append(f"  OPTIONS lists {name!r} ({kind}, {access}); the model lacks it")
             continue
         info = model_fields[name]
@@ -285,15 +313,19 @@ def main() -> int:
         if not shapes and not schema:
             print(f"{title}: neither a GET body nor a write schema in the probe; not compared")
             continue
+        write_only_fields = write_only(schema, shapes)
         lines = sorted(
             {line for fields in shapes for line in compare(resource.model, fields)}
-            | set(compare_write(resource.model, schema))
+            | set(compare_write(resource.model, schema, write_only_fields))
         )
         if lines:
             differences += len(lines)
             print(f"{title}:", *lines, sep="\n")
         else:
             print(f"{title}: matches")
+        if write_only_fields:
+            names = ", ".join(map(repr, sorted(write_only_fields)))
+            print(f"  write-only per OPTIONS and GET: {names}")
     return 1 if differences else 0
 
 
