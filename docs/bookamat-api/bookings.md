@@ -11,8 +11,10 @@ Behaviour that applies to every resource (trailing slash, `OPTIONS`, `Content-Ty
 ### Pagination: page numbers, 10 per page
 
 - **Upstream:** `basics.txt`, "Pagination": lists answer `count`, `next`, `previous`, `results`; the `limit` query parameter sets the page size, at most 100. No default page size, no parameter for the page itself.
-- **Live:** without parameters a page holds 10 results. `next` is an absolute URL with a page number, `https://www.bookamat.com/api/v1/at/2026/bookings/?page=2`; `previous` is `null` on the first page.
-- **Open:** whether `limit` and `page` combine (`?limit=100&page=2`), and what a page past the end answers.
+- **Live:** without parameters a page holds 10 results. `next` is an absolute URL with a page number, `https://www.bookamat.com/api/v1/at/2026/bookings/?page=2`; `previous` is `null` on the first page. On page 2, `previous` is the list URL without `page` (`https://www.bookamat.com/api/v1/at/2026/bookings/`); on later pages it carries `page=<n-1>`. On the last page (`?page=9` of 81 bookings), `next` is `null`. This is Django REST Framework's `PageNumberPagination`: a link to page 1 leaves `page` out.
+- **Verified (pages 2 and 9):** 2026-12-05, run by the maintainer via VS Code REST Client, `GET /api/v1/at/2026/bookings/?page=2` and `?page=9`, valid credentials, no other query parameters; `count`, `next` and `previous` only.
+- **Reading:** a client can follow `next` and `previous` as they come; the page number of a link is its `page` parameter, or 1 without one.
+- **Open:** whether `limit` and `page` combine (`?limit=100&page=2`) and whether `limit` is carried into `next` and `previous`, and what a page past the end answers.
 
 ### Default ordering
 

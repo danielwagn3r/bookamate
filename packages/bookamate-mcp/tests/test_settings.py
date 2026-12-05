@@ -41,8 +41,10 @@ async def test_without_arguments_lists_the_newest_packages_settings_with_its_con
         result = await client.call_tool("list_user_settings")
 
     assert not result.is_error
+    assert result.structured_content is not None
+    assert result.structured_content["context"].pop("cached_at")
     assert result.structured_content == {
-        "context": {"subdomain": None, "country": "at", "year": 2026},
+        "context": {"subdomain": None, "country": "at", "year": 2026, "stale": False},
         "data": {"count": 1, "settings": [SETTING_2026]},
     }
 
@@ -57,10 +59,12 @@ async def test_explicit_year_and_country_choose_that_package(
 
     assert not result.is_error
     assert result.structured_content is not None
+    assert result.structured_content["context"].pop("cached_at")
     assert result.structured_content["context"] == {
         "subdomain": None,
         "country": "at",
         "year": 2025,
+        "stale": False,
     }
     assert result.structured_content["data"]["settings"][0]["id"] == 101
 

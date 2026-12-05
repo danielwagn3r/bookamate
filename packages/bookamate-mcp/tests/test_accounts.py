@@ -1,5 +1,7 @@
 """The ``list_user_accounts`` tool, called in-process through the SDK's client."""
 
+from datetime import datetime
+
 import pytest
 from bookamate_mock import MockServer
 from mcp import Client
@@ -12,13 +14,17 @@ PARALLEL = (
 
 
 @pytest.mark.anyio
-async def test_list_user_accounts_returns_the_accounts_as_data_without_context(
+async def test_list_user_accounts_returns_the_accounts_with_their_cache_context(
     bookamate_mock_env: dict[str, str],
 ) -> None:
     async with Client(mcp) as client:
         result = await client.call_tool("list_user_accounts")
 
     assert not result.is_error
+    assert result.structured_content is not None
+    context = result.structured_content.pop("context")
+    assert context["stale"] is False
+    assert datetime.fromisoformat(context["cached_at"]).tzinfo is not None
     assert result.structured_content == {
         "data": {
             "count": 3,

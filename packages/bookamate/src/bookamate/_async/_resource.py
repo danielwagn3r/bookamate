@@ -5,6 +5,7 @@ A declaration names its path, relative to the API root (including the Account's
 implemented here once.
 """
 
+from bookamate._async._pagination import AsyncPage, check_paging, fetch_page
 from bookamate._async._transport import Transport
 from bookamate.models import ListResponse
 from bookamate.models._base import Response
@@ -30,14 +31,29 @@ class ReadableResource[T: Response]:
         """The model the resource's items are parsed into."""
         return self._model
 
-    async def list(self) -> ListResponse[T]:
-        """Return the first page of the list.
+    async def list(self, *, limit: int | None = None, page: int | None = None) -> AsyncPage[T]:
+        """Return one page of the list; iterate over it for every item of every page.
+
+        Args:
+            limit: Items per page, from 1 to 100; bookamat's default is 10.
+            page: The page to return, counted from 1 (default 1).
 
         Raises:
+            ValueError: If ``limit`` or ``page`` is out of range; nothing is sent.
             BookamatError: If bookamat answers with an error status (``api:<status>``).
         """
-        response = await self._transport.get(self._path)
-        return self._list_model.model_validate_json(response.content)
+        return await self._list({}, limit=limit, page=page)
+
+    async def _list(
+        self, params: dict[str, str | int], *, limit: int | None, page: int | None
+    ) -> AsyncPage[T]:
+        """Fetch a page with ``params`` (a resource's filters) besides ``limit`` and ``page``."""
+        check_paging(limit, page)
+        if limit is not None:
+            params["limit"] = limit
+        if page is not None:
+            params["page"] = page
+        return await fetch_page(self._transport, self._list_model, self._path, params)
 
     async def get(self, id: int) -> T:
         """Return the item with ``id``.

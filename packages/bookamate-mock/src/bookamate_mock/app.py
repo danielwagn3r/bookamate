@@ -11,6 +11,7 @@ import re
 import time
 from collections import deque
 from collections.abc import Awaitable, Callable
+from dataclasses import dataclass
 from typing import Any
 
 from fastapi import FastAPI, Request, Response
@@ -64,10 +65,28 @@ _FIRST_YEAR = 2015
 _NOT_FOUND_PAGE = "<!DOCTYPE html><title>Seite nicht gefunden | bookamat</title>"
 
 
+# docs/bookamat-api/bookings.md, "Pagination": 10 results per page without ``limit``;
+# basics.txt, "Pagination": ``limit`` at most 100.
+_PAGE_SIZE = 10
+_MAX_PAGE_SIZE = 100
+
+
+@dataclass(frozen=True)
+class LoggedRequest:
+    """One authenticated API request, as the mock received it."""
+
+    method: str
+    path: str
+    """Relative to the API root, e.g. ``"user/accounts/"``."""
+    params: dict[str, str]
+    """The query parameters."""
+
+
 class MockState:
     """In-memory state of the mocked resources, reset before each test."""
 
     def __init__(self) -> None:
+        self.requests: list[LoggedRequest] = []
         self.accounts: list[dict[str, Any]] = []
         self.settings: dict[str, list[dict[str, Any]]] = {}
         self.errors: deque[JSONResponse] = deque()
@@ -91,6 +110,7 @@ class MockState:
         }
         self.errors.clear()
         self.delays.clear()
+        self.requests = []
 
     def fail_next(
         self, status_code: int, body: dict[str, Any], headers: dict[str, str] | None = None
@@ -127,9 +147,47 @@ class MockState:
         return HTMLResponse(_NOT_FOUND_PAGE, status_code=404)
 
 
-def _page(results: list[dict[str, Any]]) -> dict[str, Any]:
-    """A list response in one page (basics.html, "Pagination")."""
-    return {"count": len(results), "next": None, "previous": None, "results": results}
+def _page(request: Request, results: list[dict[str, Any]]) -> Response:
+    """One page of a list (basics.txt, "Pagination"; bookings.md, "Pagination").
+
+    As bookamat answers, by Django REST Framework's ``PageNumberPagination``: ``page``
+    numbers pages from 1, ``next`` and ``previous`` are absolute URLs, and a link to
+    page 1 leaves ``page`` out.
+
+    Assumptions, not seen live: a ``limit`` above 100 is cut to 100, an invalid one
+    gives the default size; other query parameters (``limit``, filters) are kept in
+    the links; a page past the end, or one that isn't a number from 1, answers
+    ``404`` "Invalid page." (DRF's answers).
+    """
+    size = _int_or_none(request.query_params.get("limit"))
+    size = _PAGE_SIZE if size is None or size < 1 else min(size, _MAX_PAGE_SIZE)
+    number = _int_or_none(request.query_params.get("page", "1"))
+    last = max(1, -(-len(results) // size))
+    if number is None or not 1 <= number <= last:
+        return JSONResponse({"detail": "Invalid page."}, status_code=404)
+    start = (number - 1) * size
+    return JSONResponse(
+        {
+            "count": len(results),
+            "next": _page_link(request, number + 1) if number < last else None,
+            "previous": _page_link(request, number - 1) if number > 1 else None,
+            "results": results[start : start + size],
+        }
+    )
+
+
+def _page_link(request: Request, number: int) -> str:
+    """The request's absolute URL for page ``number``, without ``page`` for page 1."""
+    if number == 1:
+        return str(request.url.remove_query_params("page"))
+    return str(request.url.include_query_params(page=number))
+
+
+def _int_or_none(value: str | None) -> int | None:
+    try:
+        return None if value is None else int(value)
+    except ValueError:
+        return None
 
 
 def create_app() -> FastAPI:
@@ -144,10 +202,17 @@ def create_app() -> FastAPI:
     async def one_request_per_user(  # pyright: ignore[reportUnusedFunction]
         request: Request, call_next: Callable[[Request], Awaitable[Response]]
     ) -> Response:
-        """Enforce "Parallele Requests" and serve the queued delays and errors."""
+        """Log the request, enforce "Parallele Requests", serve queued delays and errors."""
         if not request.url.path.startswith(API_PREFIX):
             return await call_next(request)
         user = request.headers["authorization"]
+        state.requests.append(
+            LoggedRequest(
+                request.method,
+                request.url.path.removeprefix(f"{API_PREFIX}/"),
+                dict(request.query_params),
+            )
+        )
         if user in state.in_flight:
             return JSONResponse(
                 {"detail": _PARALLEL},
@@ -199,8 +264,8 @@ def create_app() -> FastAPI:
 
     # user.html, "Accounts": the one endpoint without the <country>/<year>/ prefix.
     @app.get(f"{API_PREFIX}/user/accounts/")
-    async def list_accounts() -> JSONResponse:  # pyright: ignore[reportUnusedFunction]
-        return JSONResponse(_page(state.accounts))
+    async def list_accounts(request: Request) -> Response:  # pyright: ignore[reportUnusedFunction]
+        return _page(request, state.accounts)
 
     # user.txt, "Accounts": /user/accounts/{id}/.
     @app.get(f"{API_PREFIX}/user/accounts/{{id}}/")
@@ -210,12 +275,12 @@ def create_app() -> FastAPI:
     # user.txt, "Grundeinstellungen".
     @app.get(f"{API_PREFIX}/{{country}}/{{year}}/user/settings/")
     async def list_settings(  # pyright: ignore[reportUnusedFunction]
-        country: str, year: int
+        request: Request, country: str, year: int
     ) -> Response:
         settings = state.settings.get(f"/{country}/{year}/")
         if settings is None:
             return state.no_package(year)
-        return JSONResponse(_page(settings))
+        return _page(request, settings)
 
     # user.txt, "Grundeinstellungen": /user/settings/{id}/.
     @app.get(f"{API_PREFIX}/{{country}}/{{year}}/user/settings/{{id}}/")
