@@ -16,6 +16,7 @@ from bookamate import _web
 from bookamate._settings import BookamateSettings, env_name
 from bookamate._sync._transport import Transport
 from bookamate._sync.resources.accounts import Accounts
+from bookamate._sync.resources.bookings import Bookings, BookingTags
 from bookamate._sync.resources.settings import Settings
 
 
@@ -48,6 +49,10 @@ class AccountClient:
         """The Account's year."""
         self.settings = Settings(transport, self._pages)
         """The Account's Settings (Grundeinstellungen)."""
+        self.bookings = Bookings(transport, self._pages)
+        """The Account's bookings (Buchungen), of every status."""
+        self.booking_tags = BookingTags(transport, self._pages)
+        """The tags assigned to the Account's bookings (Buchungstags)."""
 
     def web_url(self) -> str:
         """The address of the Account's dashboard in the web UI.

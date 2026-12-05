@@ -19,6 +19,8 @@ from fastapi.exceptions import RequestValidationError
 from fastapi.responses import HTMLResponse, JSONResponse
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
+from bookamate_mock._bookings import NotMocked, initial_bookings, select, tag_assignments
+
 API_PREFIX = "/api/v1"
 
 # basics.html, "Authentifizierung": "Authorization: ApiKey username:apikey".
@@ -82,6 +84,14 @@ class LoggedRequest:
     """The query parameters."""
 
 
+class NoPackage(Exception):
+    """A ``/<country>/<year>/`` URL the user has no Account for; see ``no_package``."""
+
+    def __init__(self, year: int) -> None:
+        super().__init__(year)
+        self.year = year
+
+
 class MockState:
     """In-memory state of the mocked resources, reset before each test."""
 
@@ -89,6 +99,7 @@ class MockState:
         self.requests: list[LoggedRequest] = []
         self.accounts: list[dict[str, Any]] = []
         self.settings: dict[str, list[dict[str, Any]]] = {}
+        self.bookings: dict[str, list[dict[str, Any]]] = {}
         self.errors: deque[JSONResponse] = deque()
         self.delays: deque[float] = deque()
         self.in_flight: set[str] = set()
@@ -108,6 +119,10 @@ class MockState:
         self.settings = {
             account["url"]: [{"id": account["id"], **_SETTING}] for account in _ACCOUNTS
         }
+        # Every status in one list per package, as bookamat keeps them; the lists
+        # select by status. Only /at/2026/ has bookings.
+        self.bookings = {account["url"]: [] for account in _ACCOUNTS}
+        self.bookings["/at/2026/"] = initial_bookings()
         self.errors.clear()
         self.delays.clear()
         self.requests = []
@@ -132,6 +147,17 @@ class MockState:
         delay, applied in order, one per request.
         """
         self.delays.append(seconds)
+
+    def package_bookings(self, country: str, year: int) -> list[dict[str, Any]]:
+        """The bookings of the Account for ``country`` and ``year``, every status.
+
+        Raises:
+            NoPackage: If the user has no Account for them.
+        """
+        bookings = self.bookings.get(f"/{country}/{year}/")
+        if bookings is None:
+            raise NoPackage(year)
+        return bookings
 
     def no_package(self, year: int) -> Response:
         """The answer for a ``/<country>/<year>/`` URL the user has no Account for.
@@ -254,11 +280,18 @@ def create_app() -> FastAPI:
             errors.setdefault(field, []).append(str(error.get("msg", "Invalid value.")))
         return JSONResponse(errors, status_code=400)
 
+    @app.exception_handler(NoPackage)
+    async def no_package(  # pyright: ignore[reportUnusedFunction]
+        request: Request, exc: NoPackage
+    ) -> Response:
+        return state.no_package(exc.year)
+
     @app.exception_handler(StarletteHTTPException)
     async def http_error(  # pyright: ignore[reportUnusedFunction]
         request: Request, exc: StarletteHTTPException
     ) -> JSONResponse:
-        if exc.status_code == 404 and request.url.path.startswith(API_PREFIX):
+        # 405: a method the mock doesn't serve on a path it serves with another.
+        if exc.status_code in (404, 405) and request.url.path.startswith(API_PREFIX):
             return _not_mocked(request)
         return JSONResponse({"detail": exc.detail}, status_code=exc.status_code)
 
@@ -292,7 +325,58 @@ def create_app() -> FastAPI:
             return state.no_package(year)
         return _detail(settings, id)
 
+    # bookings.txt: the four lists by status, all with the same filters and ordering.
+    for kind, status in (("", "1"), ("open/", "2"), ("deleted/", "3"), ("imported/", "4")):
+        _add_booking_list(app, state, kind, status)
+
+    # tags_bookings.txt, "Liste der Tags zu Buchungen". Registered before
+    # /bookings/{id}/, so "tags" isn't taken for an id.
+    @app.get(f"{API_PREFIX}/{{country}}/{{year}}/bookings/tags/")
+    async def list_booking_tags(  # pyright: ignore[reportUnusedFunction]
+        request: Request, country: str, year: int
+    ) -> Response:
+        bookings = state.package_bookings(country, year)
+        return _selected_page(request, tag_assignments(bookings), tags=True)
+
+    # tags_bookings.txt, "Buchungstag Detail".
+    @app.get(f"{API_PREFIX}/{{country}}/{{year}}/bookings/tags/{{id}}/")
+    async def get_booking_tag(  # pyright: ignore[reportUnusedFunction]
+        country: str, year: int, id: int
+    ) -> Response:
+        bookings = state.package_bookings(country, year)
+        return _detail(tag_assignments(bookings), id)
+
+    # bookings.txt, "Buchung Detail": a booking of any status.
+    @app.get(f"{API_PREFIX}/{{country}}/{{year}}/bookings/{{id}}/")
+    async def get_booking(  # pyright: ignore[reportUnusedFunction]
+        country: str, year: int, id: int
+    ) -> Response:
+        bookings = state.package_bookings(country, year)
+        return _detail(bookings, id)
+
     return app
+
+
+def _add_booking_list(app: FastAPI, state: MockState, kind: str, status: str) -> None:
+    """Serve ``/bookings/<kind>`` with the package's bookings of ``status``."""
+
+    @app.get(f"{API_PREFIX}/{{country}}/{{year}}/bookings/{kind}")
+    async def list_bookings(  # pyright: ignore[reportUnusedFunction]
+        request: Request, country: str, year: int
+    ) -> Response:
+        bookings = state.package_bookings(country, year)
+        return _selected_page(request, [b for b in bookings if b["status"] == status])
+
+
+def _selected_page(
+    request: Request, items: list[dict[str, Any]], *, tags: bool = False
+) -> Response:
+    """The page of the items the request's filters select, in its ordering."""
+    try:
+        selected = select(items, request.query_params, tags=tags)
+    except NotMocked as error:
+        return JSONResponse({"detail": f"not mocked: {error}"}, status_code=501)
+    return _page(request, selected)
 
 
 def _detail(items: list[dict[str, Any]], id: int) -> Response:

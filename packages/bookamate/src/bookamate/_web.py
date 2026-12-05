@@ -74,3 +74,20 @@ class ListPage:
             RuntimeError: If no Subdomain is configured.
         """
         return self._pages.url(self._web_path)
+
+
+class ItemPage:
+    """The capability of a resource whose items each have a page in the web UI."""
+
+    def __init__(self, pages: AccountPages, path: str) -> None:
+        """``path`` holds ``{id}`` where the item's id goes, e.g. ``"buchung/{id}/editieren/"``."""
+        self._item_pages = pages
+        self._item_path = path
+
+    def item_web_url(self, id: int) -> str:
+        """The address of the web UI page of the item with ``id``.
+
+        Raises:
+            RuntimeError: If no Subdomain is configured.
+        """
+        return self._item_pages.url(self._item_path.format(id=int(id)))

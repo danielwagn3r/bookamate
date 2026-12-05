@@ -45,15 +45,24 @@ class ReadableResource[T: Response]:
         return await self._list({}, limit=limit, page=page)
 
     async def _list(
-        self, params: dict[str, str | int], *, limit: int | None, page: int | None
+        self,
+        params: dict[str, str | int],
+        *,
+        limit: int | None,
+        page: int | None,
+        path: str | None = None,
     ) -> AsyncPage[T]:
-        """Fetch a page with ``params`` (a resource's filters) besides ``limit`` and ``page``."""
+        """Fetch a page with ``params`` (a resource's filters) besides ``limit`` and ``page``.
+
+        ``path`` is another list of the same items, e.g. ``bookings/open/``; by default
+        the resource's own.
+        """
         check_paging(limit, page)
         if limit is not None:
             params["limit"] = limit
         if page is not None:
             params["page"] = page
-        return await fetch_page(self._transport, self._list_model, self._path, params)
+        return await fetch_page(self._transport, self._list_model, path or self._path, params)
 
     async def get(self, id: int) -> T:
         """Return the item with ``id``.
