@@ -76,3 +76,14 @@ def test_the_format_checks_reject_what_mcp_clients_reject() -> None:
     assert not FORMATS.conforms("2026-01-01T11:00:00.104512", "date-time")
     assert FORMATS.conforms("2026-01-01T11:00:00.104512+01:00", "date-time")
     assert not FORMATS.conforms("2026-1-1", "date")
+
+
+@pytest.mark.anyio
+async def test_every_registered_tool_has_a_call_in_calls() -> None:
+    # ADR 0011, "Confirmation": tool tests against the mock. A new tool needs a call
+    # in CALLS, and behaviour tests like test_bookings.py.
+    async with Client(mcp) as client:
+        registered = {tool.name for tool in (await client.list_tools()).tools}
+
+    called = {tool for tool, _ in CALLS}
+    assert (registered - called, called - registered) == (set(), set())
