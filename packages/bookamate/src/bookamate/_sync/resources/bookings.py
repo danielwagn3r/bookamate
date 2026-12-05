@@ -34,7 +34,12 @@ class Bookings(ReadableResource[Booking], ListPage, ItemPage):
     """
 
     def __init__(self, transport: Transport, pages: AccountPages) -> None:
-        super().__init__(transport, f"{pages.country}/{pages.year}/bookings/", Booking)
+        super().__init__(
+            transport,
+            f"{pages.country}/{pages.year}/bookings/",
+            Booking,
+            other_lists=("open/", "deleted/", "imported/"),
+        )
         ListPage.__init__(self, pages, "buchungen/alle-monate/")
         ItemPage.__init__(self, pages, "buchung/{id}/editieren/")
 
@@ -56,7 +61,8 @@ class Bookings(ReadableResource[Booking], ListPage, ItemPage):
 
         Raises:
             ValueError: If ``limit`` or ``page`` is out of range; nothing is sent.
-            BookamatError: If bookamat answers with an error status (``api:<status>``).
+            BookamatError: If bookamat answers with an error status (``api:<status>``),
+                or with an answer that doesn't fit the model (``client:invalid_response``).
         """
         return self._list_kind("", ordering, limit, page, filters)
 
@@ -147,7 +153,8 @@ class BookingTags(ReadableResource[BookingTag]):
 
         Raises:
             ValueError: If ``limit`` or ``page`` is out of range; nothing is sent.
-            BookamatError: If bookamat answers with an error status (``api:<status>``).
+            BookamatError: If bookamat answers with an error status (``api:<status>``),
+                or with an answer that doesn't fit the model (``client:invalid_response``).
         """
         filters = {
             name: value for name, value in (("booking", booking), ("tag", tag)) if value is not None

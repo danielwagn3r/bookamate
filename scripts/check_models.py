@@ -191,7 +191,8 @@ def fits(annotation: Any, shape: Shape) -> bool:
         if issubclass(annotation, date):
             return shape == "string (date)"
         if issubclass(annotation, Enum):
-            return _is_string(shape) or shape == "integer"
+            # An empty string is no code (bookamat sends "" where none is set).
+            return (_is_string(shape) and shape != "string (empty)") or shape == "integer"
         if issubclass(annotation, str):
             return _is_string(shape)
     return True  # a type this check doesn't know: not reported
@@ -221,7 +222,27 @@ def compare(model: type[BaseModel], fields: dict[str, Shape]) -> list[str]:
                     f"  {name!r}: bookamat sends {describe(alt)}, the model expects"
                     f" {_type_name(info.annotation)}"
                 )
+            else:
+                lines += [
+                    f"  {name}: {line.strip()}"
+                    for nested, nested_fields in _nested(info.annotation, alt)
+                    for line in compare(nested, nested_fields)
+                ]
     return sorted(lines)
+
+
+def _nested(annotation: Any, shape: Shape) -> list[tuple[type[BaseModel], dict[str, Shape]]]:
+    """Each nested model of a field, with the object shapes bookamat sent for it.
+
+    An object for a ``Model`` or ``Model | None`` field; the items' objects for a
+    ``list[Model]`` field.
+    """
+    if get_origin(annotation) is list:
+        wrapper = as_dict(shape) or {}
+        shape = wrapper.get("list")
+    args = get_args(annotation) or (annotation,)
+    models = [arg for arg in args if isinstance(arg, type) and issubclass(arg, BaseModel)]
+    return [(model, fields) for model in models for fields in objects_in(shape)]
 
 
 def describe(shape: Shape) -> str:
@@ -253,9 +274,11 @@ def main() -> int:
     differences = 0
     for resource in resources():
         path = PACKAGE_PREFIX.sub("", resource.path)
-        shapes = item_shapes(probe, path)
+        # Every list of the resource's items, e.g. bookings/open/, holds the same model.
+        lists = [PACKAGE_PREFIX.sub("", other) for other in resource.list_paths]
+        shapes = [shape for listed in lists for shape in item_shapes(probe, listed)]
         schema = write_schemas(probe, path)
-        title = f"/{path} ({resource.model.__name__})"
+        title = f"{', '.join(f'/{listed}' for listed in lists)} ({resource.model.__name__})"
         if not shapes and not schema:
             print(f"{title}: neither a GET body nor a write schema in the probe; not compared")
             continue

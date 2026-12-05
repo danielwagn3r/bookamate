@@ -6,6 +6,7 @@ from email.utils import parsedate_to_datetime
 from typing import Any
 
 import httpx
+from pydantic import BaseModel, ValidationError
 
 
 class BookamatError(Exception):
@@ -93,3 +94,26 @@ def raise_for_status(response: httpx.Response) -> httpx.Response:
     if not response.is_success:
         raise BookamatError.from_response(response)
     return response
+
+
+def parse_response[T: BaseModel](model: type[T], response: httpx.Response) -> T:
+    """Parse a 2xx answer as ``model``.
+
+    Raises:
+        BookamatError: ``client:invalid_response`` if the answer doesn't fit ``model``,
+            e.g. a field bookamat leaves empty where the model expects a value; the
+            message names the fields, up to three.
+    """
+    try:
+        return model.model_validate_json(response.content)
+    except ValidationError as error:
+        problems = error.errors(include_url=False, include_input=False)
+        fields = "; ".join(
+            f"{'.'.join(str(part) for part in problem['loc'])}: {problem['msg']}"
+            for problem in problems[:3]
+        )
+        more = f" (and {len(problems) - 3} more)" if len(problems) > 3 else ""
+        raise BookamatError(
+            "client:invalid_response",
+            f"bookamat's answer doesn't fit {model.__name__}: {fields}{more}",
+        ) from error

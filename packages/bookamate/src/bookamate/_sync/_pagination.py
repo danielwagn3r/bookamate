@@ -11,7 +11,7 @@ from collections.abc import Iterator
 
 import httpx
 
-from bookamate._errors import BookamatError
+from bookamate._errors import BookamatError, parse_response
 from bookamate._sync._transport import Transport
 from bookamate.models import ListResponse
 from bookamate.models._base import Response
@@ -110,7 +110,7 @@ def fetch_link[T: Response](
 def _page[T: Response](
     transport: Transport, model: type[ListResponse[T]], response: httpx.Response, number: int
 ) -> Page[T]:
-    return Page(transport, model, model.model_validate_json(response.content), number)
+    return Page(transport, model, parse_response(model, response), number)
 
 
 def page_number(link: str) -> int:

@@ -10,7 +10,7 @@ from typing import Literal, TypedDict
 
 from pydantic import ConfigDict, with_config
 
-from bookamate.models._base import Choice, Nested, Response
+from bookamate.models._base import Choice, LocalDateTime, Nested, Response
 
 
 class BookingStatus(Choice):
@@ -63,14 +63,14 @@ class Amount(Nested):
     refunds).
     """
 
-    group: AmountGroup
-    """Income or expense, set by the cost account."""
+    group: AmountGroup | Literal[""]
+    """Income or expense, set by the cost account; ``""`` while it has none."""
     bankaccount: Reference
     """The bank account (Zahlungsmittelkonto)."""
-    costaccount: Reference
-    """The cost account (Steuerkonto)."""
-    purchasetaxaccount: Reference
-    """The purchase tax account (Umsatzsteuerkonto)."""
+    costaccount: Reference | None
+    """The cost account (Steuerkonto); ``None`` on an imported booking not yet assigned."""
+    purchasetaxaccount: Reference | None
+    """The purchase tax account (Umsatzsteuerkonto); ``None`` like ``costaccount``."""
     amount: Decimal
     """Gross amount (Bruttobetrag)."""
     amount_after_tax: Decimal
@@ -139,8 +139,10 @@ class Booking(Response):
     """Country Code (upper case); ``""`` if not set."""
     description: str
     """Line breaks are ``\\r\\n``; ``""`` if not set."""
-    create_date: datetime
-    update_date: datetime
+    create_date: LocalDateTime
+    """When it was created, without a time zone."""
+    update_date: LocalDateTime
+    """When it was last changed, without a time zone."""
 
 
 class BookingTag(Response):

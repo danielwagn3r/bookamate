@@ -159,3 +159,27 @@ async def test_booking_tags_get_returns_one_assignment(client: AsyncClient | Cli
     tag = await call(client.account("at", 2026).booking_tags.get(9723))
 
     assert (tag.booking, tag.tag) == (6783, 5680)
+
+
+@pytest.mark.anyio
+async def test_an_imported_booking_parses_with_its_unassigned_amounts(
+    client: AsyncClient | Client,
+) -> None:
+    page = await call(client.account("at", 2026).bookings.list_imported())
+
+    amount = page.results[0].amounts[0]
+    assert (amount.costaccount, amount.purchasetaxaccount, amount.group) == (None, None, "")
+
+
+@pytest.mark.anyio
+async def test_an_answer_that_doesnt_fit_the_model_raises_client_invalid_response(
+    client: AsyncClient | Client, bookamate_mock: MockServer
+) -> None:
+    # The documented shape with a status the upstream docs don't list.
+    bookamate_mock.state.bookings["/at/2026/"][0]["status"] = "9"
+
+    with pytest.raises(BookamatError) as raised:
+        await call(client.account("at", 2026).bookings.get(6782))
+
+    assert raised.value.code == "client:invalid_response"
+    assert "status" in raised.value.message

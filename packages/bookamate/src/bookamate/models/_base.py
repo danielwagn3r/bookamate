@@ -5,11 +5,31 @@ ignored rather than rejected, so a new upstream field doesn't break the client, 
 results keep the shape documented here.
 """
 
+from datetime import datetime
 from enum import StrEnum
-from typing import Any
+from typing import Annotated, Any
 
-from pydantic import BaseModel, ConfigDict, GetCoreSchemaHandler
+from pydantic import BaseModel, ConfigDict, GetCoreSchemaHandler, WithJsonSchema
 from pydantic_core import CoreSchema
+
+LocalDateTime = Annotated[
+    datetime,
+    # Not "format: date-time": RFC 3339 requires a time zone, and MCP clients that
+    # check formats reject bookamat's timestamps against it.
+    WithJsonSchema(
+        {
+            "type": "string",
+            "pattern": r"^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d{1,6})?$",
+            "description": "Date and time, ISO 8601 without a time zone, as bookamat sends"
+            " it; bookamat doesn't say which time zone it means.",
+        }
+    ),
+]
+"""A timestamp as bookamat sends it, without a time zone (bookings.md, "Field formats").
+
+A naive ``datetime`` in Python; in the JSON schema a string with a pattern instead
+of ``format: date-time``.
+"""
 
 
 class Response(BaseModel):

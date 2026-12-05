@@ -19,6 +19,7 @@ bookamate-mock = { workspace = true }
 [dependency-groups]
 dev = [
     "bookamate-mock",
+    "jsonschema>=4.26",
     "pre-commit>=4",
     "pyright>=1.1.400",
     "pysonar>=1.11.0.6012",
