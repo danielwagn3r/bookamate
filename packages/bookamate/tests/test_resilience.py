@@ -126,8 +126,8 @@ async def test_a_connection_error_is_retried_for_every_method(
     transport = FailingFirst(connect_error())
     client = make(variant, transport)
 
-    with pytest.raises(BookamatError) as raised:  # the mock doesn't mock writes: 501
-        await call(transport_of(client).request(method, "at/2026/bookings/1/"))
+    with pytest.raises(BookamatError) as raised:  # the mock doesn't mock inventories: 501
+        await call(transport_of(client).request(method, "at/2026/inventories/1/"))
 
     assert transport.sent == [method, method]
     assert raised.value.code == "api:501"

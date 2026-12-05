@@ -1,6 +1,6 @@
 # Bookings: our notes
 
-Notes on the upstream page `upstream/latest/bookings.txt` (Buchungen). Upstream is the reference; this file records where the live API differs from it, and what it shows where upstream says nothing. No resource of the client covers bookings yet.
+Notes on the upstream page `upstream/latest/bookings.txt` (Buchungen). Upstream is the reference; this file records where the live API differs from it, and what it shows where upstream says nothing. The client covers the four lists, the detail and the tag assignments (`client.account(...).bookings`, `.booking_tags`); the MCP server reads them with `list_bookings` and `get_booking`.
 
 Behaviour that applies to every resource (trailing slash, `OPTIONS`, `Content-Type`) is in [`basics.md`](basics.md).
 
@@ -20,6 +20,7 @@ Behaviour that applies to every resource (trailing slash, `OPTIONS`, `Content-Ty
 
 - **Upstream:** "Sortierung": `ordering` with `id`, `title`, `date`, `date_invoice`, `date_delivery`, `create_date`, `update_date`; no default.
 - **Live:** without `ordering`, results come by `date`, ascending. Bookings on the same `date` are in neither `id` nor `document_number` order, so the order among them is unspecified. Pass `ordering` (e.g. `date,id`) wherever the order matters, such as across pages.
+- **Open:** whether `ordering` takes a descending field (`-date`), as Django REST Framework's `OrderingFilter` does. Upstream doesn't document it, so the client and the MCP tool offer ascending fields only.
 
 ### Field formats
 
@@ -33,6 +34,11 @@ As upstream documents them, unless noted:
 - Amounts (`amount`, `amount_after_tax`, `tax_value`, the `deductibility_*` fields): strings with two decimals; they can be negative (credit notes, refunds), with `tax_value` and the computed values negative as well.
 - `amount_after_tax` equals `amount` with a non-zero `tax_value` for purchase tax accounts of the reverse-charge kind ("IG Erwerb von Leistungen", "Drittland Erwerb von Leistungen"): the tax is owed by the recipient and not contained in the gross amount.
 - `bankaccount`, `costaccount`, `purchasetaxaccount`: `{id, name}`; `attachments`: `{id, name, size}` with `size` in bytes; `tags`: an empty list when none.
+
+## Tag assignments (`/bookings/tags/`)
+
+- **Upstream:** `tags_bookings.txt`: `ordering` by `id`, `booking`, `tag`, `name`; no default.
+- **Open:** the order without `ordering`. The live probe listed no tag assignments (`live/latest/tags_bookings.json`), so it doesn't show. `bookamate-mock` orders by `id`, an assumption.
 
 ## Write schema from OPTIONS
 

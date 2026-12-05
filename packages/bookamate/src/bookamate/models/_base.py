@@ -22,6 +22,24 @@ class Response(BaseModel):
     )
 
 
+class Nested(Response):
+    """A model that only occurs inside another response, e.g. a booking's amounts.
+
+    Inlined at each field instead of a shared $ref, for the same pydantic 2.14 bug as
+    ``Choice``: with json_schema_mode_override="serialization", a model a schema
+    references twice (a booking's bank, cost and purchase tax accounts) raises a
+    KeyError.
+    """
+
+    @classmethod
+    def __get_pydantic_core_schema__(
+        cls, source: type[Any], handler: GetCoreSchemaHandler
+    ) -> CoreSchema:
+        schema = handler(source)
+        schema.pop("ref", None)
+        return schema
+
+
 class Choice(StrEnum):
     """A field with a closed set of codes ("String (Auswahl)" upstream).
 
