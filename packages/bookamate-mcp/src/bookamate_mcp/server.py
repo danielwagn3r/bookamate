@@ -270,12 +270,12 @@ def tool_error(error: BookamatError) -> CallToolResult:
 async def list_user_accounts(ctx: SessionContext) -> Annotated[CallToolResult, AccountsResult]:
     """List the user's active bookamat packages (Accounts), one per country and year.
 
-    Each account has the country's name as bookamat returns it (``country``) and the
-    two-letter ``country_code`` that other tools take as ``country``. ``accounts``
-    holds all of them, ``count`` how many. Cached for up to 15 minutes;
-    ``refresh_configuration`` fetches them again sooner. ``context.cached_at`` says
-    when bookamat answered; ``context.stale`` is true when bookamat couldn't be asked
-    again (a reached limit or a server error) and the older answer is served.
+    Each account has the country's name as bookamat returns it (`country`) and the
+    two-letter `country_code` that other tools take as `country`. `accounts` holds all
+    of them, `count` how many. `context.cached_at` says when bookamat answered;
+    `context.stale` is true when bookamat couldn't be asked again (a reached limit or
+    a server error) and an older answer is served. Cached for up to 15 minutes;
+    `refresh_configuration` fetches them again sooner.
     """
 
     async def build(client: AsyncClient) -> dict[str, Any]:
