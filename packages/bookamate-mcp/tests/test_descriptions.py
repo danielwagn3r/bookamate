@@ -7,29 +7,29 @@ parameter's description with the input schema; see the module docstring of
 
 import pytest
 from mcp import Client
+from mcp.types import Tool
 
 from bookamate_mcp.server import mcp
 
-# The tools whose descriptions follow the module docstring of ``server.py``.
-DESCRIBED_TOOLS = [
-    "lookup_configuration",
-    "list_user_accounts",
-    "list_user_settings",
-    "list_bookings",
-    "get_booking",
-]
+
+def problems(tool: Tool) -> list[str]:
+    """What keeps ``tool`` from the convention: undescribed parameters, doubled backticks."""
+    properties: dict[str, dict[str, str]] = tool.input_schema["properties"]
+    found = [
+        f"{name} has no description"
+        for name, schema in properties.items()
+        if not schema.get("description")
+    ]
+    texts = {"description": tool.description or ""} | {
+        name: schema.get("description", "") for name, schema in properties.items()
+    }
+    found += [f"{name} has doubled backticks" for name, text in texts.items() if "``" in text]
+    return found
 
 
 @pytest.mark.anyio
-@pytest.mark.parametrize("name", DESCRIBED_TOOLS)
-async def test_a_tool_describes_each_parameter_in_markdown(name: str) -> None:
+async def test_every_tool_describes_each_parameter_in_markdown() -> None:
     async with Client(mcp) as client:
-        tools = {tool.name: tool for tool in (await client.list_tools()).tools}
+        tools = (await client.list_tools()).tools
 
-    tool = tools[name]
-    properties = tool.input_schema["properties"]
-    assert [
-        parameter for parameter, schema in properties.items() if not schema.get("description")
-    ] == []
-    texts = [tool.description or "", *(schema["description"] for schema in properties.values())]
-    assert [text for text in texts if "``" in text] == []
+    assert {tool.name: problems(tool) for tool in tools if problems(tool)} == {}

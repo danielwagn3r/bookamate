@@ -415,12 +415,11 @@ async def get_booking(
 async def refresh_configuration(ctx: SessionContext) -> RefreshResult:
     """Forget the user's configuration cached for this session.
 
-    ``list_user_accounts``, ``list_user_settings`` and ``lookup_configuration`` answer
-    from a cache for up to 15 minutes, and the defaults for year and country come
-    from it too.
-    Call this after the user changed their packages or settings in bookamat; the next
-    calls fetch them again. Calls nothing in bookamat itself. ``cleared`` names the
-    API paths whose answers were forgotten.
+    Packages (Accounts), Settings and the configuration lookups (bank accounts, cost
+    accounts, tags, …) are answered from a cache for up to 15 minutes, and the
+    defaults for year and country come from it too. Call this after the user changed
+    them in bookamat; the next calls fetch them again. Calls nothing in bookamat
+    itself. `cleared` names the API paths whose answers were forgotten.
     """
     return {"data": {"cleared": await cache(ctx).clear()}}
 
