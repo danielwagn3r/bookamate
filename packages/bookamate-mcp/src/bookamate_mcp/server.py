@@ -82,8 +82,14 @@ def cache(ctx: SessionContext) -> ConfigurationCache:
 READ_ONLY = ToolAnnotations(read_only_hint=True, open_world_hint=True)
 
 
+# The docstrings of the result types and their fields are the descriptions in the
+# tools' output schemas, which MCP clients hand to the model: written for it, in
+# Markdown; references for maintainers go into comments like this one.
+
+
+# ADR 0012
 class CacheContext(TypedDict):
-    """How old a cached answer is (ADR 0012)."""
+    """How old a cached answer is."""
 
     cached_at: str
     """When bookamat answered it, ISO 8601 with time zone."""
@@ -99,23 +105,28 @@ class AccountsData(TypedDict):
     accounts: list[Account]
 
 
+# Year/country-agnostic, so `context` holds only the cache's (ADR 0006, ADR 0012).
 class AccountsResult(TypedDict):
-    """Year/country-agnostic, so ``context`` holds only the cache's (ADR 0006, ADR 0012)."""
+    """The user's packages, and when bookamat answered."""
 
     context: CacheContext
     data: AccountsData
 
 
+# ADR 0006
 class AccountContext(TypedDict):
-    """The Account (package) a per-package tool worked on (ADR 0006)."""
+    """The package (Account) the tool worked on."""
 
     subdomain: str | None
+    """The user's name in bookamat's web address, `<subdomain>.bookamat.com`, if set."""
     country: str
+    """The package's two-letter country code."""
     year: int
+    """The package's year."""
 
 
 class PackageContext(AccountContext, CacheContext):
-    """The Account a per-package tool worked on (ADR 0006), and the cache's context."""
+    """The package (Account) the tool worked on, and when bookamat answered."""
 
 
 class SettingsData(TypedDict):
@@ -125,30 +136,30 @@ class SettingsData(TypedDict):
     settings: list[Setting]
 
 
+# Per-package, so `context` names the package (ADR 0006).
 class SettingsResult(TypedDict):
-    """The result of ``list_user_settings``: the package used, then its Settings.
-
-    Per-package, so ``context`` names the package (ADR 0006).
-    """
+    """The package used, then its Settings."""
 
     context: PackageContext
     data: SettingsData
 
 
+# ADR 0012
 class PagingContext(TypedDict):
-    """Where a page lies in its list (ADR 0012)."""
+    """Where a page lies in its list."""
 
     count: int
     """How many items match, across all pages."""
     page: int
+    """This page's number, counted from 1."""
     next_page: int | None
-    """The next page's number, or ``None`` on the last page."""
+    """The next page's number, or `null` on the last page."""
     previous_page: int | None
-    """The previous page's number, or ``None`` on the first page."""
+    """The previous page's number, or `null` on the first page."""
 
 
 class PageContext(AccountContext, PagingContext):
-    """The Account, and where the page lies in the list (ADR 0012)."""
+    """The package (Account) the tool worked on, and where the page lies in the list."""
 
 
 class BookingsData(TypedDict):
@@ -158,7 +169,7 @@ class BookingsData(TypedDict):
 
 
 class BookingsResult(TypedDict):
-    """The result of ``list_bookings``: the package and page, then the bookings."""
+    """The package and page, then the bookings."""
 
     context: PageContext
     data: BookingsData
@@ -171,21 +182,22 @@ class BookingData(TypedDict):
 
 
 class BookingResult(TypedDict):
-    """The result of ``get_booking``: the package, then the booking."""
+    """The package, then the booking."""
 
     context: AccountContext
     data: BookingData
 
 
 class RefreshData(TypedDict):
-    """What ``refresh_configuration`` forgot."""
+    """What was forgotten."""
 
     cleared: list[str]
     """The API paths whose cached answers were dropped."""
 
 
+# Year/country-agnostic, so `data` only and no `context` (ADR 0006).
 class RefreshResult(TypedDict):
-    """Year/country-agnostic, so ``data`` only and no ``context`` (ADR 0006)."""
+    """What the cache forgot."""
 
     data: RefreshData
 
@@ -452,7 +464,7 @@ class LookupData(TypedDict):
 
 
 class LookupResult(TypedDict):
-    """The result of ``lookup_configuration``: the package and cache, then the entries."""
+    """The package used and when bookamat answered, then the entries."""
 
     context: PackageContext
     data: LookupData

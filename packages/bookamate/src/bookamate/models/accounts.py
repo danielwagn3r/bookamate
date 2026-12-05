@@ -18,5 +18,5 @@ class Account(Response):
     @computed_field
     @property
     def country_code(self) -> str:
-        """The two-letter Country Code used in API URLs, taken from ``url``."""
+        """The two-letter Country Code used in API URLs, taken from url."""
         return self.url.strip("/").split("/")[0].lower()
