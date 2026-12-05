@@ -33,7 +33,7 @@ Before building against an endpoint or mocking it in `bookamate-mock`:
 
 1. Check the upstream docs for changes: `uv run python scripts/fetch_api_docs.py --dry-run`. It downloads and reports, writes nothing; run it yourself.
 2. Read the resource's upstream page, `docs/bookamat-api/upstream/latest/<page>.txt`, and our notes on it, `docs/bookamat-api/<resource>.md` (not every resource has one yet).
-3. Read how the live API answers GET, HEAD and OPTIONS on the page's paths: `docs/bookamat-api/live/latest/<page>.json`. If it is missing, or an entry in `docs/bookamat-api/upstream-changes.md` newer than that folder names the page, ask the maintainer to probe it: `uv run --env-file .env python scripts/probe_api.py --dry-run --page <page>`. Never run `probe_api.py` yourself, `--dry-run` included: it calls the real account.
+3. Read how the live API answers the page's paths, in `docs/bookamat-api/live/latest/<page>/`: `reads.json` for what GET answers, `writes.json` before building a write (the write schemas from OPTIONS), `http.json` for statuses and headers. If it is missing, or an entry in `docs/bookamat-api/upstream-changes.md` newer than that folder names the page, ask the maintainer to probe it: `uv run --env-file .env python scripts/probe_api.py --dry-run --page <page>`. Never run `probe_api.py` yourself, `--dry-run` included: it calls the real account.
 
 The web UI pages of every resource are in `docs/bookamat-api/web-ui.md` (ADR 0013).
 

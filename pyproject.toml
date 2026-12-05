@@ -32,7 +32,9 @@ dev = [
 
 [tool.pytest.ini_options]
 addopts = ["--import-mode=importlib", "-ra", "--strict-markers"]
-testpaths = ["packages"]
+testpaths = ["packages", "scripts/tests"]
+# scripts/ are run as scripts, not installed: their tests import them from there.
+pythonpath = ["scripts"]
 xfail_strict = true
 
 [tool.pyright]
@@ -71,6 +73,7 @@ convention = "google"
 "scripts/**" = ["T20"]
 # A test's name is its specification; a docstring would repeat it.
 "packages/*/tests/**" = ["D1"]
+"scripts/tests/**" = ["D1"]
 # Generated from _async/, where an async generator can't use `yield from`.
 "packages/bookamate/src/bookamate/_sync/**" = ["UP028"]
 

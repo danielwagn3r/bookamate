@@ -46,7 +46,7 @@ As upstream documents them, unless noted:
 ## Tag assignments (`/bookings/tags/`)
 
 - **Upstream:** `tags_bookings.txt`: `ordering` by `id`, `booking`, `tag`, `name`; no default.
-- **Open:** the order without `ordering`. The live probe listed no tag assignments (`live/latest/tags_bookings.json`), so it doesn't show. `bookamate-mock` orders by `id`, an assumption.
+- **Open:** the order without `ordering`. The live probe listed no tag assignments (`live/latest/tags_bookings/reads.json`), so it doesn't show. `bookamate-mock` orders by `id`, an assumption.
 
 ## Write schema from OPTIONS
 
