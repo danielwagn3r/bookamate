@@ -7,7 +7,7 @@ A change gets a row when it touches current code, or when it will touch code we 
 Rows come from two sources:
 
 - **A docs refresh.** For each item of the new change log entry that touches our code, add a row; then fill in the entry's `Affects:` line with a link to this table, or "nothing in current code".
-- **A verified deviation.** When the maintainer verifies that the live API deviates from the upstream docs, record it in the resource's notes file, update `bookamate-mock` and its tests to match (ADR 0002, "Confirmation"), and add a row.
+- **A verified deviation.** When the maintainer verifies that the live API deviates from the upstream docs, record it in the resource's notes file with its date and how the maintainer verified it (a `**Verified:**` line, `docs/agents/issue-tracker.md`), update `bookamate-mock` and its tests to match (ADR 0002, "Confirmation"), and add a row.
 
 Work that comes from upstream (a fix, a refactoring, an enhancement) starts from an `open` row: its issue links the row, and the row's status names the issue. The PR that handles a row sets its status to `done (#<issue>)`, so the row is final in that PR's own commits; the issue links the PR.
 
