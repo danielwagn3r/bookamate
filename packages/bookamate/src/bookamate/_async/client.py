@@ -14,6 +14,7 @@ from pydantic import SecretStr
 from bookamate import _web
 from bookamate._async._transport import Transport
 from bookamate._async.resources.accounts import Accounts
+from bookamate._async.resources.attachments import BookingAttachments, InventoryAttachments
 from bookamate._async.resources.bank_accounts import BankAccounts
 from bookamate._async.resources.bookings import Bookings, BookingTags
 from bookamate._async.resources.configuration import (
@@ -25,6 +26,7 @@ from bookamate._async.resources.cost_accounts import CostAccounts
 from bookamate._async.resources.cost_centres import CostCentres
 from bookamate._async.resources.exemptions import Exemptions
 from bookamate._async.resources.foreign_business_bases import ForeignBusinessBases
+from bookamate._async.resources.inventories import Inventories, InventoryTags
 from bookamate._async.resources.purchasetax_accounts import PurchaseTaxAccounts
 from bookamate._async.resources.settings import Settings
 from bookamate._async.resources.tags import Tags
@@ -64,6 +66,14 @@ class AsyncAccountClient:
         """The Account's bookings (Buchungen), of every status."""
         self.booking_tags = BookingTags(transport, self._pages)
         """The tags assigned to the Account's bookings (Buchungstags)."""
+        self.booking_attachments = BookingAttachments(transport, self._pages)
+        """The files attached to the Account's bookings (Buchungsanhänge)."""
+        self.inventories = Inventories(transport, self._pages)
+        """The Account's inventories (Anlagen), assets written off over several years."""
+        self.inventory_tags = InventoryTags(transport, self._pages)
+        """The tags assigned to the Account's inventories (Anlagentags)."""
+        self.inventory_attachments = InventoryAttachments(transport, self._pages)
+        """The files attached to the Account's inventories (Anlagenanhänge)."""
         self.exemptions = Exemptions(transport, self._pages)
         """The Account's tax exemptions (Freibeträge), one item."""
         self.predefined_cost_accounts = PredefinedCostAccounts(transport, self._pages)

@@ -6,8 +6,9 @@ unset strings. Filters the mock doesn't apply answer ``501``, so a test can't re
 on a filter that is silently ignored.
 """
 
-from collections.abc import Callable, Mapping
 from typing import Any
+
+from bookamate_mock._select import Selection, by_id
 
 # bookings.txt, "Liste der Buchungen": the two examples, moved to 2026. The second
 # example's cost account has its own id here (upstream repeats 2369 with another name).
@@ -99,8 +100,17 @@ def _other_status(booking: dict[str, Any], id: int, status: str, **fields: Any) 
 
 # bookings.md, "Field formats": as the live open, deleted and imported lists show them.
 _OTHERS: list[dict[str, Any]] = [
-    _other_status(_BOOKED[0], 6790, "2", title="Reisekosten", date=None, costcentre=None),
-    _other_status(_BOOKED[0], 6791, "3", title="Fehlbuchung"),
+    _other_status(
+        _BOOKED[0], 6790, "2", title="Reisekosten", date=None, costcentre=None, attachments=[]
+    ),
+    # attachments_bookings.txt, "Liste der Anhänge für Buchungen": the second example.
+    _other_status(
+        _BOOKED[0],
+        6791,
+        "3",
+        title="Fehlbuchung",
+        attachments=[{"id": 8905, "name": "beleg.jpg", "size": 60300}],
+    ),
     _other_status(
         _BOOKED[1],
         6792,
@@ -145,79 +155,31 @@ def _amounts(booking: dict[str, Any], field: str) -> set[Any]:
     return {value["id"] if isinstance(value, dict) else value for value in values}
 
 
-type _Filter = Callable[[dict[str, Any], str], bool]
+# bookings.txt, "Filter": only those tests use; the rest answer 501. "Sortierung":
+# without ``ordering``, by ``date`` (bookings.md, "Default ordering"); the order among
+# equal dates is unspecified live, by ``id`` here.
+BOOKINGS = Selection(
+    filters={
+        "group": lambda booking, value: value in _amounts(booking, "group"),
+        "title_contains": lambda booking, value: value.lower() in booking["title"].lower(),
+        "date_from": lambda booking, value: (
+            booking["date"] is not None and booking["date"] >= value
+        ),
+        "date_until": lambda booking, value: (
+            booking["date"] is not None and booking["date"] <= value
+        ),
+        "costaccount": lambda booking, value: int(value) in _amounts(booking, "costaccount"),
+        "tag": lambda booking, value: int(value) in {tag["tag"] for tag in booking["tags"]},
+        "has_attachments": lambda booking, value: bool(booking["attachments"]) == (value == "true"),
+    },
+    ordering=("id", "title", "date", "date_invoice", "date_delivery", "create_date", "update_date"),
+    default="date,id",
+)
 
-# bookings.txt, "Filter": only those tests use; the rest answer 501.
-_FILTERS: dict[str, _Filter] = {
-    "group": lambda booking, value: value in _amounts(booking, "group"),
-    "title_contains": lambda booking, value: value.lower() in booking["title"].lower(),
-    "date_from": lambda booking, value: booking["date"] is not None and booking["date"] >= value,
-    "date_until": lambda booking, value: booking["date"] is not None and booking["date"] <= value,
-    "costaccount": lambda booking, value: int(value) in _amounts(booking, "costaccount"),
-    "tag": lambda booking, value: int(value) in {tag["tag"] for tag in booking["tags"]},
-    "has_attachments": lambda booking, value: bool(booking["attachments"]) == (value == "true"),
-}
-
-# tags_bookings.txt, "Filter".
-_TAG_FILTERS: dict[str, _Filter] = {
-    "booking": lambda assignment, value: assignment["booking"] == int(value),
-    "tag": lambda assignment, value: assignment["tag"] == int(value),
-}
-
-# bookings.txt, "Sortierung"; tags_bookings.txt, "Sortierung". Ascending only: upstream
-# documents no descending order.
-ORDERING = ("id", "title", "date", "date_invoice", "date_delivery", "create_date", "update_date")
-TAG_ORDERING = ("id", "booking", "tag", "name")
-
-PAGING = frozenset({"limit", "page"})
-
-
-def tag_assignments(bookings: list[dict[str, Any]]) -> list[dict[str, Any]]:
-    """Every tag of every booking, as ``/bookings/tags/`` lists them (by id)."""
-    assignments = [
-        {"id": tag["id"], "booking": booking["id"], "tag": tag["tag"], "name": tag["name"]}
-        for booking in bookings
-        for tag in booking["tags"]
-    ]
-    return sorted(assignments, key=lambda assignment: assignment["id"])
-
-
-class NotMocked(Exception):
-    """A query parameter the mock doesn't apply."""
-
-
-def select(
-    items: list[dict[str, Any]],
-    query: Mapping[str, str],
-    *,
-    tags: bool = False,
-) -> list[dict[str, Any]]:
-    """The items ``query``'s filters select, in its ``ordering``.
-
-    Without ``ordering``, bookings come by ``date`` (bookings.md, "Default ordering";
-    the order among equal dates is unspecified live, by ``id`` here), tag
-    assignments by ``id`` (assumption).
-
-    Raises:
-        NotMocked: For a filter or ordering field the mock doesn't apply.
-    """
-    filters, fields = (_TAG_FILTERS, TAG_ORDERING) if tags else (_FILTERS, ORDERING)
-    selected = items
-    for name, value in query.items():
-        if name in PAGING or name == "ordering":
-            continue
-        if name not in filters:
-            raise NotMocked(f"filter {name}")
-        check = filters[name]
-        selected = [item for item in selected if check(item, value)]
-    default = "id" if tags else "date,id"
-    order = query.get("ordering", default).split(",")
-    for field in order:
-        if field not in fields:
-            raise NotMocked(f"ordering {field}")
-    return sorted(selected, key=lambda item: [_sortable(item[field]) for field in order])
-
-
-def _sortable(value: Any) -> tuple[bool, Any]:
-    """Sort ``None`` first, then by value."""
-    return (value is not None, value if value is not None else 0)
+# tags_bookings.txt, "Filter" and "Sortierung"; without ``ordering`` by ``id``
+# (assumption).
+BOOKING_TAGS = Selection(
+    filters={"booking": by_id("booking"), "tag": by_id("tag")},
+    ordering=("id", "booking", "tag", "name"),
+    default="id",
+)

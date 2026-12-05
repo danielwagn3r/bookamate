@@ -1,0 +1,25 @@
+# Inventories: our notes
+
+Notes on the upstream pages `upstream/latest/inventories.txt` (Anlagen) and `tags_inventories.txt` (Tags zu Anlagen). Upstream is the reference; this file records what the live API shows where upstream is unclear or says nothing. The client reads them with `client.account(...).inventories` and `.inventory_tags`; the MCP server with `list_inventories` and `get_inventory`.
+
+Behaviour that applies to every resource (trailing slash, `OPTIONS`, pagination) is in [`basics.md`](basics.md) and [`bookings.md`](bookings.md), "Pagination".
+
+## Field formats
+
+- **Verified:** 2026-12-05, run by the maintainer via `scripts/probe_api.py`, GET on `/inventories/`, `/inventories/{id}/`, `/inventories/tags/` and `/inventories/tags/{id}/`; shapes only (`live/2026-12-05T193050Z/inventories/reads.json`, `tags_inventories/reads.json`).
+- `create_date`, `update_date`: with microseconds and without a time zone, as on bookings (`bookings.md`, "Field formats"). Upstream's examples have none, and two of them lack the `T`.
+- `description`, `seller`: `""` when not set, not `null`; `seller` can span several lines.
+- `deductibility_type`, `costaccount`, `costcentre`: `{id, name}`; `costcentre` `null` when not set.
+- `tags`: `{id, tag, name}`, `id` the tag assignment's; `attachments`: `{id, name, size}`, as on bookings.
+- `amounts`: one entry per year, `{year, depreciation_percent, depreciation_amount, cumulated_depreciation, residual_value}`, decimals as strings with two places.
+- **Open:** `date_disposal`, `deductibility_declining_percent` and `deductibility_switch_year` were `null` in every probed inventory, so their set form isn't seen live; the client takes upstream's (a date, a decimal, an integer).
+
+## Default ordering
+
+- **Upstream:** "Sortierung": `ordering` with `id`, `title`, `date_purchase`, `date_commissioning`, `date_disposal`; no default. Its example `ordering=group,date` names fields inventories don't have.
+- **Open:** the order without `ordering`; the probe records shapes only. `bookamate-mock` orders by `id`, an assumption, as it does for both tag assignment lists.
+
+## Write schema from OPTIONS
+
+- **Matches upstream** ("Anlage hinzufügen"): required `title`, `date_purchase`, `date_commissioning`, `amount_after_tax`, `deductibility_years`, `deductibility_type`, `costaccount`; lengths `title` 50, `description` 500, `seller` 500; read-only `id`, `deductibility_amount`, `amounts`, `tags`, `attachments`, `create_date`, `update_date`.
+- Not yet needed: the client doesn't write inventories.

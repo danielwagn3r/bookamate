@@ -1,6 +1,14 @@
 """Response models, shared by the sync and async clients (ADR 0009)."""
 
 from bookamate.models.accounts import Account
+from bookamate.models.attachments import (
+    BookingAttachment,
+    BookingAttachmentDownload,
+    BookingAttachmentOrdering,
+    InventoryAttachment,
+    InventoryAttachmentDownload,
+    InventoryAttachmentOrdering,
+)
 from bookamate.models.bookings import (
     Amount,
     AmountGroup,
@@ -28,6 +36,14 @@ from bookamate.models.configuration import (
     PurchaseTaxAccount,
     Tag,
 )
+from bookamate.models.inventories import (
+    Depreciation,
+    Inventory,
+    InventoryFilters,
+    InventoryOrdering,
+    InventoryTag,
+    InventoryTagOrdering,
+)
 from bookamate.models.pagination import ListResponse
 from bookamate.models.settings import AccountingMethod, ReportingPeriod, Setting, UserGroup
 
@@ -41,6 +57,9 @@ __all__ = [
     "AttachmentReference",
     "BankAccount",
     "Booking",
+    "BookingAttachment",
+    "BookingAttachmentDownload",
+    "BookingAttachmentOrdering",
     "BookingFilters",
     "BookingOrdering",
     "BookingStatus",
@@ -49,9 +68,18 @@ __all__ = [
     "CostAccount",
     "CostCentre",
     "DeductibilityType",
+    "Depreciation",
     "Exemption",
     "ForeignBusinessBase",
     "ForeignBusinessBaseReference",
+    "Inventory",
+    "InventoryAttachment",
+    "InventoryAttachmentDownload",
+    "InventoryAttachmentOrdering",
+    "InventoryFilters",
+    "InventoryOrdering",
+    "InventoryTag",
+    "InventoryTagOrdering",
     "ListResponse",
     "PredefinedCostAccount",
     "PredefinedPurchaseTaxAccount",
