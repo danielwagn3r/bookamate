@@ -9,7 +9,7 @@ from typing import Any
 import pytest
 from bookamate_mock import MockServer
 from mcp import Client
-from mcp.types import CallToolResult
+from mcp.types import BlobResourceContents, CallToolResult, EmbeddedResource, TextContent
 
 from bookamate_mcp.server import mcp
 
@@ -86,20 +86,27 @@ async def test_get_attachment_reads_one_of_the_kind(
 
 
 @pytest.mark.anyio
-async def test_download_attachment_returns_the_metadata_and_base64_file_every_time(
+async def test_download_attachment_embeds_the_file_beside_its_metadata_every_time(
     bookamate_mock: MockServer, bookamate_mock_env: dict[str, str]
 ) -> None:
     async with Client(mcp) as client:
         result = await client.call_tool("download_attachment", {"id": 8905})
         await client.call_tool("download_attachment", {"id": 8905})
 
-    attachment = structured(result)["data"]["attachment"]
-    assert (attachment["booking"], attachment["name"], attachment["mimetype"]) == (
-        6791,
-        "beleg.jpg",
-        "image/jpeg",
-    )
-    assert base64.b64decode(attachment["file"]) == b"bookamat test"
+    data = structured(result)["data"]
+    assert (data["attachment"]["booking"], data["attachment"]["name"]) == (6791, "beleg.jpg")
+    assert data["mimetype"] == "image/jpeg"
+    # The file only once, as an embedded resource: not in the JSON, where it would
+    # appear twice (structured content and its text).
+    assert "file" not in data["attachment"]
+    [text, embedded] = result.content
+    assert isinstance(text, TextContent)
+    assert "Ym9va2FtYXQgdGVzdA" not in text.text
+    assert isinstance(embedded, EmbeddedResource)
+    assert isinstance(embedded.resource, BlobResourceContents)
+    assert embedded.resource.mime_type == "image/jpeg"
+    assert embedded.resource.uri == data["uri"]
+    assert base64.b64decode(embedded.resource.blob) == b"bookamat test"
     assert [path for path, _ in attachment_requests(bookamate_mock)] == [
         "at/2026/bookings/attachments/8905/download/",
         "at/2026/bookings/attachments/8905/download/",

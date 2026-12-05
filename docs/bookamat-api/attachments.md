@@ -1,6 +1,6 @@
 # Attachments: our notes
 
-Notes on the upstream pages `upstream/latest/attachments_bookings.txt` (Anhänge zu Buchungen) and `attachments_inventories.txt` (Anhänge zu Anlagen). Upstream is the reference; this file records what the live API shows where upstream is unclear or says nothing. The client reads them with `client.account(...).booking_attachments` and `.inventory_attachments` (`list`, `get`, `download`); the MCP server with `list_attachments`, `get_attachment` and `download_attachment`.
+Notes on the upstream pages `upstream/latest/attachments_bookings.txt` (Anhänge zu Buchungen) and `attachments_inventories.txt` (Anhänge zu Anlagen). Upstream is the reference; this file records what the live API shows where upstream is unclear or says nothing. The client reads them with `client.account(...).booking_attachments` and `.inventory_attachments` (`list`, `get`, `download`); the MCP server with `list_attachments`, `get_attachment` and `download_attachment`. `download_attachment` sends the file once, as an embedded resource (`blob`, `mimeType`) beside the JSON, which holds the attachment and `mimetype` only: in the JSON the Base64 content would reach the model twice, as structured content and as its text.
 
 ## List, detail and download
 

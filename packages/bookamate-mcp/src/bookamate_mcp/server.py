@@ -20,7 +20,9 @@ naming another tool's description, and each parameter described in its own
 import json
 from collections.abc import AsyncGenerator, Awaitable, Callable
 from contextlib import asynccontextmanager
+from dataclasses import dataclass
 from typing import Annotated, Any, Literal, Protocol, TypedDict
+from urllib.parse import quote
 
 from bookamate import AsyncAccountClient, AsyncClient, AsyncPage, BookamatError
 from bookamate.models import (
@@ -38,7 +40,14 @@ from bookamate.models import (
     Setting,
 )
 from mcp.server.mcpserver import Context, MCPServer
-from mcp.types import CallToolResult, TextContent, ToolAnnotations
+from mcp.types import (
+    BlobResourceContents,
+    CallToolResult,
+    ContentBlock,
+    EmbeddedResource,
+    TextContent,
+    ToolAnnotations,
+)
 from pydantic import Field
 
 from bookamate_mcp._cache import Cached, ConfigurationCache, ListSource
@@ -260,14 +269,18 @@ class AttachmentResult(TypedDict):
 
 
 class DownloadData(TypedDict):
-    """One attachment with its file."""
+    """One attachment; its file is the embedded resource beside this JSON."""
 
     kind: AttachmentKind
-    attachment: BookingAttachmentDownload | InventoryAttachmentDownload
+    attachment: BookingAttachment | InventoryAttachment
+    mimetype: str
+    """The file's MIME type, e.g. "application/pdf" or "image/jpeg"."""
+    uri: str
+    """The embedded resource's `uri`, which holds the file."""
 
 
 class DownloadResult(TypedDict):
-    """The package, then the attachment with its file."""
+    """The package, then the attachment; the file is embedded beside it."""
 
     context: AccountContext
     data: DownloadData
@@ -336,23 +349,36 @@ async def resolved_package(
     return account, context
 
 
+@dataclass(frozen=True)
+class WithContent:
+    """A structured result and content blocks to send after its JSON text."""
+
+    structured: dict[str, Any]
+    content: list[ContentBlock]
+
+
 async def run(
-    ctx: SessionContext, build: Callable[[AsyncClient], Awaitable[dict[str, Any]]]
+    ctx: SessionContext,
+    build: Callable[[AsyncClient], Awaitable[dict[str, Any] | WithContent]],
 ) -> CallToolResult:
     """Build a tool's result with the session's client.
 
-    ``build`` returns the structured result as JSON-compatible data; the SDK checks it
-    against the tool's output schema. A ``BookamatError`` becomes a tool execution
-    error instead. Tools return the result themselves because a raised ``ToolError``
-    would get the SDK's "Error executing tool" prefix.
+    ``build`` returns the structured result as JSON-compatible data, or a
+    ``WithContent`` that adds content blocks, e.g. a downloaded file; the SDK checks
+    the structured result against the tool's output schema. A ``BookamatError``
+    becomes a tool execution error instead. Tools return the result themselves because
+    a raised ``ToolError`` would get the SDK's "Error executing tool" prefix.
     """
     try:
-        structured = await build(ctx.request_context.lifespan_context.client())
+        built = await build(ctx.request_context.lifespan_context.client())
     except BookamatError as error:
         return tool_error(error)
+    structured, more = (
+        (built.structured, built.content) if isinstance(built, WithContent) else (built, [])
+    )
     text = json.dumps(structured, ensure_ascii=False, indent=2)
     return CallToolResult(
-        content=[TextContent(type="text", text=text)], structured_content=structured
+        content=[TextContent(type="text", text=text), *more], structured_content=structured
     )
 
 
@@ -712,20 +738,37 @@ async def download_attachment(
 ) -> Annotated[CallToolResult, DownloadResult]:
     """Download one file attached to a booking or an inventory, by `id`.
 
-    Returns the attachment with `mimetype` (e.g. "application/pdf", "image/jpeg") and
-    `file`, the content Base64-encoded; check `size` (bytes) first with
-    `get_attachment` or `list_attachments` before downloading a large file. `context`
-    names the package used. Always read fresh from bookamat, never cached.
+    The file comes as an embedded resource after the JSON: its `blob` is the content,
+    Base64-encoded, its `mimeType` the type (e.g. "application/pdf", "image/jpeg"), its
+    `uri` the one `data.uri` names. The JSON holds the attachment (`name`, `size` in
+    bytes) and `mimetype`. Check `size` first with `get_attachment` or
+    `list_attachments` before downloading a large file. `context` names the package
+    used. Always read fresh from bookamat, never cached.
     """
 
-    async def build(client: AsyncClient) -> dict[str, Any]:
+    async def build(client: AsyncClient) -> WithContent:
         account, context = await resolved_package(ctx, client, year, country)
         package = client.account(account.country_code, account.year)
-        attachment = await attachments_of(package, kind).download(id)
-        return {
-            "context": context,
-            "data": {"kind": kind, "attachment": attachment.model_dump(mode="json")},
-        }
+        download = await attachments_of(package, kind).download(id)
+        section = "bookings" if kind == "booking" else "inventories"
+        uri = (
+            f"bookamat://{account.country_code}/{account.year}/{section}/attachments/"
+            f"{download.id}/{quote(download.name)}"
+        )
+        attachment = download.model_dump(mode="json", exclude={"mimetype", "file"})
+        blob = BlobResourceContents(uri=uri, mime_type=download.mimetype, blob=download.file)
+        return WithContent(
+            {
+                "context": context,
+                "data": {
+                    "kind": kind,
+                    "attachment": attachment,
+                    "mimetype": download.mimetype,
+                    "uri": uri,
+                },
+            },
+            [EmbeddedResource(type="resource", resource=blob)],
+        )
 
     return await run(ctx, build)
 
