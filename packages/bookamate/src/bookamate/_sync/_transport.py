@@ -38,16 +38,37 @@ class Transport:
         # included.
         self._lock = RequestLock()
 
-    def get(self, path: str) -> httpx.Response:
-        """GET ``path``, relative to the API root.
+    def get(self, path: str, *, params: Mapping[str, str | int] | None = None) -> httpx.Response:
+        """GET ``path``, relative to the API root, with ``params`` as its query.
 
         Raises:
             BookamatError: As ``request()``.
         """
-        return self.request("GET", path)
+        return self.request("GET", path, params=params)
+
+    def get_link(self, url: str) -> httpx.Response:
+        """GET an absolute URL bookamat sent, such as a page's ``next`` link.
+
+        Followed only within the API root, so the credentials never go to a host or
+        path taken from a response.
+
+        Raises:
+            BookamatError: ``client:foreign_link`` if ``url`` is outside the API root;
+                otherwise as ``request()``.
+        """
+        if not url.startswith(self._api_root):
+            raise BookamatError(
+                "client:foreign_link", f"bookamat linked outside the API root: {url}"
+            )
+        return self.request("GET", url.removeprefix(self._api_root))
 
     def request(
-        self, method: str, path: str, *, json: Mapping[str, object] | None = None
+        self,
+        method: str,
+        path: str,
+        *,
+        params: Mapping[str, str | int] | None = None,
+        json: Mapping[str, object] | None = None,
     ) -> httpx.Response:
         """Send one request, retried as ADR 0010 allows, and return a 2xx answer.
 
@@ -63,7 +84,11 @@ class Transport:
                 ):
                     with attempt:
                         response = self._http.request(
-                            method, self._api_root + path, headers=self._auth_headers, json=json
+                            method,
+                            self._api_root + path,
+                            params=params,
+                            headers=self._auth_headers,
+                            json=json,
                         )
                         return raise_for_status(response)
             except httpx.TimeoutException as error:

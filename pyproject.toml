@@ -70,6 +70,8 @@ convention = "google"
 "scripts/**" = ["T20"]
 # A test's name is its specification; a docstring would repeat it.
 "packages/*/tests/**" = ["D1"]
+# Generated from _async/, where an async generator can't use `yield from`.
+"packages/bookamate/src/bookamate/_sync/**" = ["UP028"]
 
 # Local SonarQube analysis: uv run pytest --cov --cov-report=xml && uv run --env-file .env pysonar
 # SONAR_HOST_URL and SONAR_TOKEN come from .env (see .env.example), never from this file.
