@@ -11,7 +11,7 @@ from mcp import Client
 from bookamate_mcp.server import mcp
 
 # The tools whose descriptions follow the module docstring of ``server.py``.
-DESCRIBED_TOOLS = ["lookup_configuration", "list_user_accounts"]
+DESCRIBED_TOOLS = ["lookup_configuration", "list_user_accounts", "list_user_settings"]
 
 
 @pytest.mark.anyio

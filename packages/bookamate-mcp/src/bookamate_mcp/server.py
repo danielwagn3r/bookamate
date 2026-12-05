@@ -291,23 +291,20 @@ async def list_user_accounts(ctx: SessionContext) -> Annotated[CallToolResult, A
 
 @mcp.tool(title="List bookamat settings", annotations=READ_ONLY)
 async def list_user_settings(
-    ctx: SessionContext, year: int | None = None, country: str | None = None
+    ctx: SessionContext, year: Year = None, country: Country = None
 ) -> Annotated[CallToolResult, SettingsResult]:
     """List the user's default configuration (Settings) for one bookamat package.
 
-    Settings hold the package's tax setup and the initial percentages bookings
-    start from. Without ``year``, uses the newest year the user has a package for,
-    across all countries, even when ``country`` is given; without ``country``, the
-    one package in that year. If that year has packages in several countries, pass
-    ``country`` (a ``country_code`` from ``list_user_accounts``). ``context`` says
-    which package was used, and when bookamat answered (``cached_at``, ``stale`` as
-    in ``list_user_accounts``). Cached for up to 15 minutes per package;
-    ``refresh_configuration`` fetches them again sooner.
+    Settings hold the package's tax setup and the initial percentages bookings start
+    from. `context` names the package used and when bookamat answered (`cached_at`);
+    `stale` is true when bookamat couldn't be asked again (a reached limit or a
+    server error) and an older answer is served. Cached for up to 15 minutes per
+    package; `refresh_configuration` fetches them again sooner.
 
-    Codes in the result: ``group`` "1" input tax deductible, "2" not input tax
-    deductible (e.g. small businesses); ``purchasetax_range`` (VAT return, UVA) and
-    ``ic_report_range`` (recapitulative statement, ZM) "1" monthly, "2" quarterly;
-    ``accounting_method`` "cash" VAT due on payment (IST), "accrual" VAT due on
+    Codes in the result: `group` "1" input tax deductible, "2" not input tax
+    deductible (e.g. small businesses); `purchasetax_range` (VAT return, UVA) and
+    `ic_report_range` (recapitulative statement, ZM) "1" monthly, "2" quarterly;
+    `accounting_method` "cash" VAT due on payment (IST), "accrual" VAT due on
     invoicing (SOLL).
     """
 
