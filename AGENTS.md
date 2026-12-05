@@ -29,10 +29,15 @@ Developer commands beyond these: the table in `README.md`, "Commands". Give deve
 
 ## bookamat API
 
-Before building against an endpoint or mocking it in `bookamate-mock`, read the resource's upstream page, `docs/bookamat-api/upstream/latest/<page>.txt`, and our notes on it, `docs/bookamat-api/<resource>.md` (not every resource has one yet). Check for upstream changes first with `uv run python scripts/fetch_api_docs.py --dry-run`. How the live API answers GET, HEAD and OPTIONS on every documented path is in `docs/bookamat-api/live/latest/<page>.json`; the web UI pages of every resource are in `docs/bookamat-api/web-ui.md` (ADR 0013).
+Before building against an endpoint or mocking it in `bookamate-mock`:
+
+1. Check the upstream docs for changes: `uv run python scripts/fetch_api_docs.py --dry-run`. It downloads and reports, writes nothing; run it yourself.
+2. Read the resource's upstream page, `docs/bookamat-api/upstream/latest/<page>.txt`, and our notes on it, `docs/bookamat-api/<resource>.md` (not every resource has one yet).
+3. Read how the live API answers GET, HEAD and OPTIONS on the page's paths: `docs/bookamat-api/live/latest/<page>.json`. If it is missing, or an entry in `docs/bookamat-api/upstream-changes.md` newer than that folder names the page, ask the maintainer to probe it: `uv run --env-file .env python scripts/probe_api.py --dry-run --page <page>`. Never run `probe_api.py` yourself, `--dry-run` included: it calls the real account.
+
+The web UI pages of every resource are in `docs/bookamat-api/web-ui.md` (ADR 0013).
 
 - Never edit the mirror, and ask the maintainer before refreshing it.
-- Only the maintainer runs `scripts/probe_api.py`, which calls the real account: when its output is missing or older than you need, suggest the command from `README.md`, "Commands".
 - Live API responses, in issues, PRs or notes: only the maintainer's (`docs/agents/issue-tracker.md`, "Responses from the live API").
 - After a refresh of the mirror, or on a Deviation from the upstream docs, and before committing: `docs/bookamat-api/impact.md`, "Rows come from".
 
