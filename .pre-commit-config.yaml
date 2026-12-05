@@ -11,6 +11,17 @@ repos:
     hooks:
       - id: gitleaks
 
+  # bookamate-mcp's server.json against the MCP Registry's schema, offline. The copy is
+  # https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json, the
+  # $schema server.json names; replace both together.
+  - repo: https://github.com/python-jsonschema/check-jsonschema
+    rev: 0.40.0
+    hooks:
+      - id: check-jsonschema
+        name: server.json matches the MCP Registry's schema
+        files: ^packages/bookamate-mcp/server\.json$
+        args: [--schemafile, scripts/schemas/mcp-registry-server-2025-12-11.schema.json]
+
   # Tools from the workspace's locked dev environment, so local and CI versions match uv.lock.
   - repo: local
     hooks:
@@ -42,6 +53,12 @@ repos:
         language: system
         pass_filenames: false
         files: ^\.github/
+      - id: server-json
+        name: bookamate-mcp's server.json, README marker and version agree
+        entry: uv run python scripts/check_server_json.py
+        language: system
+        pass_filenames: false
+        files: ^(packages/bookamate-mcp/(README\.md|pyproject\.toml|server\.json)|packages/bookamate/README\.md|scripts/check_server_json\.py)$
       - id: uv-lock
         name: uv.lock is up to date
         entry: uv lock --check
