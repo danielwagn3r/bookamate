@@ -10,6 +10,11 @@ Each session, one stdio connection, has one bookamat client, so its tool calls s
 one request at a time even when they run in parallel ("Parallele Requests"), and
 caches configuration reads with every page, for 15 minutes or until
 ``refresh_configuration`` (ADR 0011).
+
+A tool's docstring is its description, as MCP clients (Claude Code, Copilot, Vibe, …)
+hand it to the model: Markdown (single backticks), complete on its own without
+naming another tool's description, and each parameter described in its own
+``Field(description=...)``, which clients send with the input schema.
 """
 
 import json
@@ -198,6 +203,26 @@ def page_context(page: AsyncPage[Any]) -> PagingContext:
         "next_page": page.number + 1 if page.next is not None else None,
         "previous_page": page.number - 1 if page.previous is not None else None,
     }
+
+
+Year = Annotated[
+    int | None,
+    Field(
+        description="The package's year, e.g. 2026. Default: the newest year the user has"
+        " a package for, across all countries, even when `country` is given."
+    ),
+]
+"""The ``year`` parameter of a per-package tool (GLOSSARY.md: Default Year)."""
+
+Country = Annotated[
+    str | None,
+    Field(
+        description='The package\'s two-letter country code, e.g. "at" (`country_code` in'
+        " list_user_accounts). Default: the one package in the year; required when that"
+        " year has packages in several countries."
+    ),
+]
+"""The ``country`` parameter of a per-package tool (GLOSSARY.md: Default Country)."""
 
 
 async def resolved_package(
@@ -433,37 +458,45 @@ def matches(item: dict[str, Any], search: str) -> bool:
 @mcp.tool(title="Look up bookamat configuration", annotations=READ_ONLY)
 async def lookup_configuration(
     ctx: SessionContext,
-    kind: ConfigurationKind,
-    search: str | None = None,
-    year: int | None = None,
-    country: str | None = None,
+    kind: Annotated[
+        ConfigurationKind,
+        Field(description="What to list; the tool description says what each kind holds."),
+    ],
+    search: Annotated[
+        str | None,
+        Field(
+            description="Keep only entries whose `name`, `section` or `vatin` contains this"
+            " text, case ignored. Leave it out to get every entry of the kind."
+        ),
+    ] = None,
+    year: Year = None,
+    country: Country = None,
 ) -> Annotated[CallToolResult, LookupResult]:
     """Look up the user's configuration in one bookamat package, e.g. to find an id by name.
 
-    ``kind`` picks what to list:
+    `kind` picks what to list:
 
-    - The user's own, whose ids bookings use: "bank_accounts" (Zahlungsmittelkonten),
-      "cost_accounts" (Steuerkonten), "purchasetax_accounts" (Umsatzsteuerkonten),
-      "cost_centres" (Kostenstellen), "tags", "foreign_business_bases"
-      (Betriebsstätten, by ``vatin``).
-    - What bookamat offers, activated or not: "predefined_cost_accounts" (over 100),
-      "predefined_purchasetax_accounts", "deductibility_types" (depreciation types
-      for inventories; their ids differ per year).
-    - "exemptions": the package's tax exemptions (Freibeträge), one entry with one
-      amount per income tax return index (``exemption_9221`` …).
+    - The user's own entries, whose ids bookings use: `bank_accounts`
+      (Zahlungsmittelkonten), `cost_accounts` (Steuerkonten), `purchasetax_accounts`
+      (Umsatzsteuerkonten), `cost_centres` (Kostenstellen), `tags`,
+      `foreign_business_bases` (Betriebsstätten, named by `vatin`).
+    - What bookamat offers, activated or not: `predefined_cost_accounts` (over 100),
+      `predefined_purchasetax_accounts`, `deductibility_types` (depreciation types for
+      inventories; their ids differ per year).
+    - `exemptions`: the package's tax exemptions (Freibeträge), one entry with an
+      amount per income tax return index (`exemption_9221` …).
 
-    ``search`` keeps only entries whose ``name``, ``section`` or ``vatin`` contains it,
-    case ignored; without it, every entry of the kind is returned. Year and country
-    default as in ``list_user_settings``. Cached for up to 15 minutes per kind and
-    package (``context.cached_at``, ``stale`` as in ``list_user_accounts``);
-    ``refresh_configuration`` fetches them again sooner.
+    `context` names the package used and when bookamat answered (`cached_at`); `stale`
+    is true when bookamat couldn't be asked again (a reached limit or a server error)
+    and an older answer is served. Cached for up to 15 minutes per kind and package;
+    `refresh_configuration` fetches again sooner.
 
-    Codes in the result: ``group`` of cost and purchase tax accounts "1" income
+    Codes in the result: `group` of cost and purchase tax accounts "1" income
     (Einnahme), "2" expense (Ausgabe). Amounts and percentages are decimal strings;
-    ``null`` percentages on a cost account mean any value is allowed. A cost
-    account's ``costaccount`` (and a purchase tax account's ``purchasetaxaccount``)
-    is the id of the predefined one it activates; ``counter_*`` count the bookings
-    and templates using an entry.
+    `null` percentages on a cost account mean any value is allowed. A cost account's
+    `costaccount` (a purchase tax account's `purchasetaxaccount`) is the id of the
+    predefined one it activates; `counter_*` count the bookings and templates using
+    an entry.
     """
 
     async def build(client: AsyncClient) -> dict[str, Any]:
