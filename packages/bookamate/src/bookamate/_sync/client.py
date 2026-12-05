@@ -16,8 +16,20 @@ from bookamate import _web
 from bookamate._settings import BookamateSettings, env_name
 from bookamate._sync._transport import Transport
 from bookamate._sync.resources.accounts import Accounts
+from bookamate._sync.resources.bank_accounts import BankAccounts
 from bookamate._sync.resources.bookings import Bookings, BookingTags
+from bookamate._sync.resources.configuration import (
+    DeductibilityTypes,
+    PredefinedCostAccounts,
+    PredefinedPurchaseTaxAccounts,
+)
+from bookamate._sync.resources.cost_accounts import CostAccounts
+from bookamate._sync.resources.cost_centres import CostCentres
+from bookamate._sync.resources.exemptions import Exemptions
+from bookamate._sync.resources.foreign_business_bases import ForeignBusinessBases
+from bookamate._sync.resources.purchasetax_accounts import PurchaseTaxAccounts
 from bookamate._sync.resources.settings import Settings
+from bookamate._sync.resources.tags import Tags
 
 
 class _Arguments(TypedDict, total=False):
@@ -53,6 +65,26 @@ class AccountClient:
         """The Account's bookings (Buchungen), of every status."""
         self.booking_tags = BookingTags(transport, self._pages)
         """The tags assigned to the Account's bookings (Buchungstags)."""
+        self.exemptions = Exemptions(transport, self._pages)
+        """The Account's tax exemptions (Freibeträge), one item."""
+        self.predefined_cost_accounts = PredefinedCostAccounts(transport, self._pages)
+        """Every cost account bookamat offers (Vordefinierte Steuerkonten), over 100."""
+        self.predefined_purchasetax_accounts = PredefinedPurchaseTaxAccounts(transport, self._pages)
+        """Every purchase tax account bookamat offers (Vordefinierte Umsatzsteuerkonten)."""
+        self.deductibility_types = DeductibilityTypes(transport, self._pages)
+        """The depreciation types for inventories (Abschreibungsarten)."""
+        self.bank_accounts = BankAccounts(transport, self._pages)
+        """The user's bank accounts and other means of payment (Zahlungsmittelkonten)."""
+        self.cost_accounts = CostAccounts(transport, self._pages)
+        """The cost accounts the user activated (Steuerkonten)."""
+        self.purchasetax_accounts = PurchaseTaxAccounts(transport, self._pages)
+        """The purchase tax accounts the user activated (Umsatzsteuerkonten)."""
+        self.cost_centres = CostCentres(transport, self._pages)
+        """The user's cost centres (Kostenstellen)."""
+        self.tags = Tags(transport, self._pages)
+        """The user's tags (Tags)."""
+        self.foreign_business_bases = ForeignBusinessBases(transport, self._pages)
+        """The user's foreign business bases (Betriebsstätten)."""
 
     def web_url(self) -> str:
         """The address of the Account's dashboard in the web UI.

@@ -10,6 +10,11 @@ Each session, one stdio connection, has one bookamat client, so its tool calls s
 one request at a time even when they run in parallel ("Parallele Requests"), and
 caches configuration reads with every page, for 15 minutes or until
 ``refresh_configuration`` (ADR 0011).
+
+A tool's docstring is its description, as MCP clients (Claude Code, Copilot, Vibe, …)
+hand it to the model: Markdown (single backticks), complete on its own without
+naming another tool's description, and each parameter described in its own
+``Field(description=...)``, which clients send with the input schema.
 """
 
 import json
@@ -23,7 +28,7 @@ from mcp.server.mcpserver import Context, MCPServer
 from mcp.types import CallToolResult, TextContent, ToolAnnotations
 from pydantic import Field
 
-from bookamate_mcp._cache import Cached, ConfigurationCache
+from bookamate_mcp._cache import Cached, ConfigurationCache, ListSource
 from bookamate_mcp._resolve import resolve_account
 
 
@@ -77,8 +82,14 @@ def cache(ctx: SessionContext) -> ConfigurationCache:
 READ_ONLY = ToolAnnotations(read_only_hint=True, open_world_hint=True)
 
 
+# The docstrings of the result types and their fields are the descriptions in the
+# tools' output schemas, which MCP clients hand to the model: written for it, in
+# Markdown; references for maintainers go into comments like this one.
+
+
+# ADR 0012
 class CacheContext(TypedDict):
-    """How old a cached answer is (ADR 0012)."""
+    """How old a cached answer is."""
 
     cached_at: str
     """When bookamat answered it, ISO 8601 with time zone."""
@@ -94,23 +105,28 @@ class AccountsData(TypedDict):
     accounts: list[Account]
 
 
+# Year/country-agnostic, so `context` holds only the cache's (ADR 0006, ADR 0012).
 class AccountsResult(TypedDict):
-    """Year/country-agnostic, so ``context`` holds only the cache's (ADR 0006, ADR 0012)."""
+    """The user's packages, and when bookamat answered."""
 
     context: CacheContext
     data: AccountsData
 
 
+# ADR 0006
 class AccountContext(TypedDict):
-    """The Account (package) a per-package tool worked on (ADR 0006)."""
+    """The package (Account) the tool worked on."""
 
     subdomain: str | None
+    """The user's name in bookamat's web address, `<subdomain>.bookamat.com`, if set."""
     country: str
+    """The package's two-letter country code."""
     year: int
+    """The package's year."""
 
 
 class PackageContext(AccountContext, CacheContext):
-    """The Account a per-package tool worked on (ADR 0006), and the cache's context."""
+    """The package (Account) the tool worked on, and when bookamat answered."""
 
 
 class SettingsData(TypedDict):
@@ -120,30 +136,30 @@ class SettingsData(TypedDict):
     settings: list[Setting]
 
 
+# Per-package, so `context` names the package (ADR 0006).
 class SettingsResult(TypedDict):
-    """The result of ``list_user_settings``: the package used, then its Settings.
-
-    Per-package, so ``context`` names the package (ADR 0006).
-    """
+    """The package used, then its Settings."""
 
     context: PackageContext
     data: SettingsData
 
 
+# ADR 0012
 class PagingContext(TypedDict):
-    """Where a page lies in its list (ADR 0012)."""
+    """Where a page lies in its list."""
 
     count: int
     """How many items match, across all pages."""
     page: int
+    """This page's number, counted from 1."""
     next_page: int | None
-    """The next page's number, or ``None`` on the last page."""
+    """The next page's number, or `null` on the last page."""
     previous_page: int | None
-    """The previous page's number, or ``None`` on the first page."""
+    """The previous page's number, or `null` on the first page."""
 
 
 class PageContext(AccountContext, PagingContext):
-    """The Account, and where the page lies in the list (ADR 0012)."""
+    """The package (Account) the tool worked on, and where the page lies in the list."""
 
 
 class BookingsData(TypedDict):
@@ -153,7 +169,7 @@ class BookingsData(TypedDict):
 
 
 class BookingsResult(TypedDict):
-    """The result of ``list_bookings``: the package and page, then the bookings."""
+    """The package and page, then the bookings."""
 
     context: PageContext
     data: BookingsData
@@ -166,21 +182,22 @@ class BookingData(TypedDict):
 
 
 class BookingResult(TypedDict):
-    """The result of ``get_booking``: the package, then the booking."""
+    """The package, then the booking."""
 
     context: AccountContext
     data: BookingData
 
 
 class RefreshData(TypedDict):
-    """What ``refresh_configuration`` forgot."""
+    """What was forgotten."""
 
     cleared: list[str]
     """The API paths whose cached answers were dropped."""
 
 
+# Year/country-agnostic, so `data` only and no `context` (ADR 0006).
 class RefreshResult(TypedDict):
-    """Year/country-agnostic, so ``data`` only and no ``context`` (ADR 0006)."""
+    """What the cache forgot."""
 
     data: RefreshData
 
@@ -198,6 +215,26 @@ def page_context(page: AsyncPage[Any]) -> PagingContext:
         "next_page": page.number + 1 if page.next is not None else None,
         "previous_page": page.number - 1 if page.previous is not None else None,
     }
+
+
+Year = Annotated[
+    int | None,
+    Field(
+        description="The package's year, e.g. 2026. Default: the newest year the user has"
+        " a package for, across all countries, even when `country` is given."
+    ),
+]
+"""The ``year`` parameter of a per-package tool (GLOSSARY.md: Default Year)."""
+
+Country = Annotated[
+    str | None,
+    Field(
+        description='The package\'s two-letter country code, e.g. "at" (`country_code` in'
+        " list_user_accounts). Default: the one package in the year; required when that"
+        " year has packages in several countries."
+    ),
+]
+"""The ``country`` parameter of a per-package tool (GLOSSARY.md: Default Country)."""
 
 
 async def resolved_package(
@@ -245,12 +282,12 @@ def tool_error(error: BookamatError) -> CallToolResult:
 async def list_user_accounts(ctx: SessionContext) -> Annotated[CallToolResult, AccountsResult]:
     """List the user's active bookamat packages (Accounts), one per country and year.
 
-    Each account has the country's name as bookamat returns it (``country``) and the
-    two-letter ``country_code`` that other tools take as ``country``. ``accounts``
-    holds all of them, ``count`` how many. Cached for up to 15 minutes;
-    ``refresh_configuration`` fetches them again sooner. ``context.cached_at`` says
-    when bookamat answered; ``context.stale`` is true when bookamat couldn't be asked
-    again (a reached limit or a server error) and the older answer is served.
+    Each account has the country's name as bookamat returns it (`country`) and the
+    two-letter `country_code` that other tools take as `country`. `accounts` holds all
+    of them, `count` how many. `context.cached_at` says when bookamat answered;
+    `context.stale` is true when bookamat couldn't be asked again (a reached limit or
+    a server error) and an older answer is served. Cached for up to 15 minutes;
+    `refresh_configuration` fetches them again sooner.
     """
 
     async def build(client: AsyncClient) -> dict[str, Any]:
@@ -266,23 +303,20 @@ async def list_user_accounts(ctx: SessionContext) -> Annotated[CallToolResult, A
 
 @mcp.tool(title="List bookamat settings", annotations=READ_ONLY)
 async def list_user_settings(
-    ctx: SessionContext, year: int | None = None, country: str | None = None
+    ctx: SessionContext, year: Year = None, country: Country = None
 ) -> Annotated[CallToolResult, SettingsResult]:
     """List the user's default configuration (Settings) for one bookamat package.
 
-    Settings hold the package's tax setup and the initial percentages bookings
-    start from. Without ``year``, uses the newest year the user has a package for,
-    across all countries, even when ``country`` is given; without ``country``, the
-    one package in that year. If that year has packages in several countries, pass
-    ``country`` (a ``country_code`` from ``list_user_accounts``). ``context`` says
-    which package was used, and when bookamat answered (``cached_at``, ``stale`` as
-    in ``list_user_accounts``). Cached for up to 15 minutes per package;
-    ``refresh_configuration`` fetches them again sooner.
+    Settings hold the package's tax setup and the initial percentages bookings start
+    from. `context` names the package used and when bookamat answered (`cached_at`);
+    `stale` is true when bookamat couldn't be asked again (a reached limit or a
+    server error) and an older answer is served. Cached for up to 15 minutes per
+    package; `refresh_configuration` fetches them again sooner.
 
-    Codes in the result: ``group`` "1" input tax deductible, "2" not input tax
-    deductible (e.g. small businesses); ``purchasetax_range`` (VAT return, UVA) and
-    ``ic_report_range`` (recapitulative statement, ZM) "1" monthly, "2" quarterly;
-    ``accounting_method`` "cash" VAT due on payment (IST), "accrual" VAT due on
+    Codes in the result: `group` "1" input tax deductible, "2" not input tax
+    deductible (e.g. small businesses); `purchasetax_range` (VAT return, UVA) and
+    `ic_report_range` (recapitulative statement, ZM) "1" monthly, "2" quarterly;
+    `accounting_method` "cash" VAT due on payment (IST), "accrual" VAT due on
     invoicing (SOLL).
     """
 
@@ -305,30 +339,41 @@ BookingKind = Literal["booked", "open", "deleted", "imported"]
 @mcp.tool(title="List bookamat bookings", annotations=READ_ONLY)
 async def list_bookings(
     ctx: SessionContext,
-    kind: BookingKind = "booked",
-    filters: BookingFilters | None = None,
-    ordering: list[BookingOrdering] | None = None,
-    limit: Annotated[int, Field(ge=1, le=100)] = 25,
-    page: Annotated[int, Field(ge=1)] = 1,
-    year: int | None = None,
-    country: str | None = None,
+    kind: Annotated[
+        BookingKind,
+        Field(
+            description='The list: "booked" (default), "open" (no `date` yet), "deleted"'
+            ' or "imported" (not yet edited).'
+        ),
+    ] = "booked",
+    filters: Annotated[
+        BookingFilters | None,
+        Field(description="Narrow the list; every filter is optional, all combine with AND."),
+    ] = None,
+    ordering: Annotated[
+        list[BookingOrdering] | None,
+        Field(
+            description="Fields to sort by, ascending, the first first. Without it, bookamat"
+            ' sorts by `date` with no defined order among equal dates: pass e.g. ["date",'
+            ' "id"] when paging.'
+        ),
+    ] = None,
+    limit: Annotated[int, Field(ge=1, le=100, description="Bookings per page, 1 to 100.")] = 25,
+    page: Annotated[int, Field(ge=1, description="The page to return, counted from 1.")] = 1,
+    year: Year = None,
+    country: Country = None,
 ) -> Annotated[CallToolResult, BookingsResult]:
     """List one page of the user's bookings (Buchungen) in one bookamat package.
 
-    ``kind`` picks the list: "booked" (default), "open", "deleted" or "imported".
-    ``filters`` narrow it (all optional, combined with AND); ``ordering`` sorts by one
-    or more fields, ascending. Without ``ordering``, bookamat sorts by ``date`` with
-    no defined order among equal dates: pass e.g. ``["date", "id"]`` when paging.
-    ``limit`` bookings per page (1 to 100), ``page`` counted from 1; ``context`` gives
-    ``count`` (all matching bookings), ``next_page`` and ``previous_page`` (``null``
-    at either end). Year and country default as in ``list_user_settings``.
-    Always read fresh from bookamat, never cached.
+    `context` names the package used and gives `count` (all matching bookings), `page`,
+    `next_page` and `previous_page` (`null` at either end). Always read fresh from
+    bookamat, never cached.
 
-    Codes in the result: ``status`` "1" booked (gebucht), "2" open (offen, no
-    ``date`` yet), "3" deleted (gelöscht), "4" imported (importiert, not yet edited);
-    per amount ``group`` "1" income (Einnahme), "2" expense (Ausgabe). Amounts are
-    decimal strings in euros, gross unless named otherwise, negative for credit
-    notes; ``""`` marks a text field that isn't set.
+    Codes in the result: `status` "1" booked (gebucht), "2" open (offen, no `date`
+    yet), "3" deleted (gelöscht), "4" imported (importiert, not yet edited); per
+    amount `group` "1" income (Einnahme), "2" expense (Ausgabe). Amounts are decimal
+    strings in euros, gross unless named otherwise, negative for credit notes; `""`
+    marks a text field that isn't set.
     """
 
     async def build(client: AsyncClient) -> dict[str, Any]:
@@ -351,18 +396,20 @@ async def list_bookings(
 
 @mcp.tool(title="Get a bookamat booking", annotations=READ_ONLY)
 async def get_booking(
-    ctx: SessionContext, id: int, year: int | None = None, country: str | None = None
+    ctx: SessionContext,
+    id: Annotated[int, Field(description="The booking's id; it must belong to the package used.")],
+    year: Year = None,
+    country: Country = None,
 ) -> Annotated[CallToolResult, BookingResult]:
-    """Get one booking by ``id``, of any status, from one bookamat package.
+    """Get one booking by `id`, of any status, from one bookamat package.
 
-    Year and country default as in ``list_user_settings``; the id must belong to that
-    package. Always read fresh from bookamat, never cached.
+    `context` names the package used. Always read fresh from bookamat, never cached.
 
-    Codes in the result: ``status`` "1" booked (gebucht), "2" open (offen, no
-    ``date`` yet), "3" deleted (gelöscht), "4" imported (importiert, not yet edited);
-    per amount ``group`` "1" income (Einnahme), "2" expense (Ausgabe). Amounts are
-    decimal strings in euros, gross unless named otherwise, negative for credit
-    notes; ``""`` marks a text field that isn't set.
+    Codes in the result: `status` "1" booked (gebucht), "2" open (offen, no `date`
+    yet), "3" deleted (gelöscht), "4" imported (importiert, not yet edited); per
+    amount `group` "1" income (Einnahme), "2" expense (Ausgabe). Amounts are decimal
+    strings in euros, gross unless named otherwise, negative for credit notes; `""`
+    marks a text field that isn't set.
     """
 
     async def build(client: AsyncClient) -> dict[str, Any]:
@@ -380,13 +427,113 @@ async def get_booking(
 async def refresh_configuration(ctx: SessionContext) -> RefreshResult:
     """Forget the user's configuration cached for this session.
 
-    ``list_user_accounts`` and ``list_user_settings`` answer from a cache for up to 15
-    minutes, and the defaults for year and country come from it too.
-    Call this after the user changed their packages or settings in bookamat; the next
-    calls fetch them again. Calls nothing in bookamat itself. ``cleared`` names the
-    API paths whose answers were forgotten.
+    Packages (Accounts), Settings and the configuration lookups (bank accounts, cost
+    accounts, tags, …) are answered from a cache for up to 15 minutes, and the
+    defaults for year and country come from it too. Call this after the user changed
+    them in bookamat; the next calls fetch them again. Calls nothing in bookamat
+    itself. `cleared` names the API paths whose answers were forgotten.
     """
     return {"data": {"cleared": await cache(ctx).clear()}}
+
+
+# Each kind is the name of its resource on the Account client.
+ConfigurationKind = Literal[
+    "bank_accounts",
+    "cost_accounts",
+    "purchasetax_accounts",
+    "cost_centres",
+    "tags",
+    "foreign_business_bases",
+    "predefined_cost_accounts",
+    "predefined_purchasetax_accounts",
+    "deductibility_types",
+    "exemptions",
+]
+
+SEARCHED_FIELDS = ("name", "section", "vatin")
+"""The fields ``search`` looks in, where an item has them."""
+
+
+class LookupData(TypedDict):
+    """The entries of one configuration kind."""
+
+    kind: ConfigurationKind
+    count: int
+    """How many entries ``items`` holds: all of the kind, or those ``search`` matched."""
+    items: list[dict[str, Any]]
+
+
+class LookupResult(TypedDict):
+    """The package used and when bookamat answered, then the entries."""
+
+    context: PackageContext
+    data: LookupData
+
+
+def matches(item: dict[str, Any], search: str) -> bool:
+    """Whether ``search`` occurs in one of the item's ``SEARCHED_FIELDS``, case ignored."""
+    needle = search.casefold()
+    return any(needle in str(item.get(field, "")).casefold() for field in SEARCHED_FIELDS)
+
+
+@mcp.tool(title="Look up bookamat configuration", annotations=READ_ONLY)
+async def lookup_configuration(
+    ctx: SessionContext,
+    kind: Annotated[
+        ConfigurationKind,
+        Field(description="What to list; the tool description says what each kind holds."),
+    ],
+    search: Annotated[
+        str | None,
+        Field(
+            description="Keep only entries whose `name`, `section` or `vatin` contains this"
+            " text, case ignored. Leave it out to get every entry of the kind."
+        ),
+    ] = None,
+    year: Year = None,
+    country: Country = None,
+) -> Annotated[CallToolResult, LookupResult]:
+    """Look up the user's configuration in one bookamat package, e.g. to find an id by name.
+
+    `kind` picks what to list:
+
+    - The user's own entries, whose ids bookings use: `bank_accounts`
+      (Zahlungsmittelkonten), `cost_accounts` (Steuerkonten), `purchasetax_accounts`
+      (Umsatzsteuerkonten), `cost_centres` (Kostenstellen), `tags`,
+      `foreign_business_bases` (Betriebsstätten, named by `vatin`).
+    - What bookamat offers, activated or not: `predefined_cost_accounts` (over 100),
+      `predefined_purchasetax_accounts`, `deductibility_types` (depreciation types for
+      inventories; their ids differ per year).
+    - `exemptions`: the package's tax exemptions (Freibeträge), one entry with an
+      amount per income tax return index (`exemption_9221` …).
+
+    `context` names the package used and when bookamat answered (`cached_at`); `stale`
+    is true when bookamat couldn't be asked again (a reached limit or a server error)
+    and an older answer is served. Cached for up to 15 minutes per kind and package;
+    `refresh_configuration` fetches again sooner.
+
+    Codes in the result: `group` of cost and purchase tax accounts "1" income
+    (Einnahme), "2" expense (Ausgabe). Amounts and percentages are decimal strings;
+    `null` percentages on a cost account mean any value is allowed. A cost account's
+    `costaccount` (a purchase tax account's `purchasetaxaccount`) is the id of the
+    predefined one it activates; `counter_*` count the bookings and templates using
+    an entry.
+    """
+
+    async def build(client: AsyncClient) -> dict[str, Any]:
+        account, context = await resolved_package(ctx, client, year, country)
+        package = client.account(account.country_code, account.year)
+        resource: ListSource[Any] = getattr(package, kind)
+        cached = await cache(ctx).list(resource)
+        items = [item.model_dump(mode="json") for item in cached.value]
+        if search:
+            items = [item for item in items if matches(item, search)]
+        return {
+            "context": {**context, **cache_context(cached)},
+            "data": {"kind": kind, "count": len(items), "items": items},
+        }
+
+    return await run(ctx, build)
 
 
 def main() -> None:
