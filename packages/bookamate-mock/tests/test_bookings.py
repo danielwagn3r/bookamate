@@ -61,6 +61,17 @@ def test_an_open_booking_has_no_date_and_an_empty_document_number(
     assert (booking["date"], booking["document_number"]) == (None, "")
 
 
+def test_an_imported_booking_is_not_yet_assigned(bookamate_mock: MockServer) -> None:
+    # docs/bookamat-api/bookings.md, "Imported bookings": as the live probe shows them.
+    amount = get(bookamate_mock, "bookings/imported/").json()["results"][0]["amounts"][0]
+
+    assert (amount["costaccount"], amount["purchasetaxaccount"], amount["group"]) == (
+        None,
+        None,
+        "",
+    )
+
+
 def test_the_detail_url_answers_a_booking_of_any_status(bookamate_mock: MockServer) -> None:
     open_id = ids(get(bookamate_mock, "bookings/open/"))[0]
 

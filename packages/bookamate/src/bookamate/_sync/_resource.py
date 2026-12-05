@@ -6,6 +6,7 @@ A declaration names its path, relative to the API root (including the Account's
 implemented here once.
 """
 
+from bookamate._errors import parse_response
 from bookamate._sync._pagination import Page, check_paging, fetch_page
 from bookamate._sync._transport import Transport
 from bookamate.models import ListResponse
@@ -15,9 +16,16 @@ from bookamate.models._base import Response
 class ReadableResource[T: Response]:
     """A resource that can be listed and read by id."""
 
-    def __init__(self, transport: Transport, path: str, model: type[T]) -> None:
+    def __init__(
+        self, transport: Transport, path: str, model: type[T], other_lists: tuple[str, ...] = ()
+    ) -> None:
+        """``other_lists`` are further lists of the same items, relative to ``path``.
+
+        For example ``"open/"`` for bookings.
+        """
         self._transport = transport
         self._path = path
+        self._other_lists = other_lists
         self._model = model
         # Parametrized at runtime, so pydantic validates the items as ``model``.
         self._list_model = ListResponse[model]
@@ -26,6 +34,11 @@ class ReadableResource[T: Response]:
     def path(self) -> str:
         """The resource's path relative to the API root, e.g. ``"at/2026/user/settings/"``."""
         return self._path
+
+    @property
+    def list_paths(self) -> tuple[str, ...]:
+        """Every list of the resource's items, relative to the API root, its own first."""
+        return (self._path, *(f"{self._path}{other}" for other in self._other_lists))
 
     @property
     def model(self) -> type[T]:
@@ -41,7 +54,8 @@ class ReadableResource[T: Response]:
 
         Raises:
             ValueError: If ``limit`` or ``page`` is out of range; nothing is sent.
-            BookamatError: If bookamat answers with an error status (``api:<status>``).
+            BookamatError: If bookamat answers with an error status (``api:<status>``),
+                or with an answer that doesn't fit the model (``client:invalid_response``).
         """
         return self._list({}, limit=limit, page=page)
 
@@ -70,7 +84,8 @@ class ReadableResource[T: Response]:
 
         Raises:
             BookamatError: If bookamat answers with an error status, e.g. ``api:404``
-                for an id that doesn't exist.
+                for an id that doesn't exist, or with an answer that doesn't fit the
+                model (``client:invalid_response``).
         """
         response = self._transport.get(f"{self._path}{id}/")
-        return self._model.model_validate_json(response.content)
+        return parse_response(self._model, response)

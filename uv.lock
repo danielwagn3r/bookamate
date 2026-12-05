@@ -109,6 +109,7 @@ source = { virtual = "." }
 [package.dev-dependencies]
 dev = [
     { name = "bookamate-mock" },
+    { name = "jsonschema" },
     { name = "pre-commit" },
     { name = "pyright" },
     { name = "pysonar" },
@@ -124,6 +125,7 @@ dev = [
 [package.metadata.requires-dev]
 dev = [
     { name = "bookamate-mock", editable = "packages/bookamate-mock" },
+    { name = "jsonschema", specifier = ">=4.26" },
     { name = "pre-commit", specifier = ">=4" },
     { name = "pyright", specifier = ">=1.1.400" },
     { name = "pysonar", specifier = ">=1.11.0.6012" },

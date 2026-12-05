@@ -11,7 +11,7 @@ from collections.abc import AsyncIterator
 import httpx
 
 from bookamate._async._transport import Transport
-from bookamate._errors import BookamatError
+from bookamate._errors import BookamatError, parse_response
 from bookamate.models import ListResponse
 from bookamate.models._base import Response
 
@@ -109,7 +109,7 @@ async def fetch_link[T: Response](
 def _page[T: Response](
     transport: Transport, model: type[ListResponse[T]], response: httpx.Response, number: int
 ) -> AsyncPage[T]:
-    return AsyncPage(transport, model, model.model_validate_json(response.content), number)
+    return AsyncPage(transport, model, parse_response(model, response), number)
 
 
 def page_number(link: str) -> int:

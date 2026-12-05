@@ -101,7 +101,27 @@ def _other_status(booking: dict[str, Any], id: int, status: str, **fields: Any) 
 _OTHERS: list[dict[str, Any]] = [
     _other_status(_BOOKED[0], 6790, "2", title="Reisekosten", date=None, costcentre=None),
     _other_status(_BOOKED[0], 6791, "3", title="Fehlbuchung"),
-    _other_status(_BOOKED[1], 6792, "4", title="Bankimport", tags=[], date_invoice=None),
+    _other_status(
+        _BOOKED[1],
+        6792,
+        "4",
+        title="Bankimport",
+        tags=[],
+        date_invoice=None,
+        date_delivery=None,
+        vatin="",
+        country="",
+        # bookings.md, "Imported bookings": not yet assigned, so no cost or purchase
+        # tax account and no group.
+        amounts=[
+            {
+                **_BOOKED[1]["amounts"][0],
+                "group": "",
+                "costaccount": None,
+                "purchasetaxaccount": None,
+            }
+        ],
+    ),
 ]
 
 

@@ -27,13 +27,21 @@ Behaviour that applies to every resource (trailing slash, `OPTIONS`, `Content-Ty
 As upstream documents them, unless noted:
 
 - Key order differs from upstream's example; irrelevant for JSON.
-- `create_date`, `update_date`: ISO 8601 with microseconds and without a time zone, `YYYY-MM-DDTHH:MM:SS.ffffff`. Upstream's examples have no fraction (`2015-01-01T11:00:00`).
+- `create_date`, `update_date`: ISO 8601 with microseconds and without a time zone, `YYYY-MM-DDTHH:MM:SS.ffffff`. Upstream's examples have no fraction (`2015-01-01T11:00:00`). Neither says which time zone is meant, so the client keeps them naive (`LocalDateTime`), and the MCP tools' output schema describes them with a pattern instead of `format: "date-time"`, which RFC 3339 defines with a time zone (#80).
 - `date`, `date_invoice`, `date_delivery`: `YYYY-MM-DD`; `date_order` and `costcentre` can be `null`.
 - `vatin`, `country`, `description`, `country_dep`, `country_rec`: `""` when not set, not `null`. `country` can be `""` while `vatin` is set.
 - `description`: line breaks are `\r\n`.
 - Amounts (`amount`, `amount_after_tax`, `tax_value`, the `deductibility_*` fields): strings with two decimals; they can be negative (credit notes, refunds), with `tax_value` and the computed values negative as well.
 - `amount_after_tax` equals `amount` with a non-zero `tax_value` for purchase tax accounts of the reverse-charge kind ("IG Erwerb von Leistungen", "Drittland Erwerb von Leistungen"): the tax is owed by the recipient and not contained in the gross amount.
 - `bankaccount`, `costaccount`, `purchasetaxaccount`: `{id, name}`; `attachments`: `{id, name, size}` with `size` in bytes; `tags`: an empty list when none.
+
+### Imported bookings: amounts without accounts (Deviation)
+
+- **Upstream:** "Felder (amounts)": `group` is `"1"` or `"2"`; `costaccount` and `purchasetaxaccount` are objects (`{id, name}`); none is marked optional.
+- **Live:** in `/bookings/imported/`, an amount has `costaccount: null`, `purchasetaxaccount: null` and `group: ""`. An imported booking isn't assigned yet; `bankaccount` is set.
+- **Verified:** 2026-12-04, run by the maintainer via `scripts/probe_api.py`, `GET /api/v1/at/2026/bookings/imported/` with valid credentials; shapes only (`live/2026-12-04T205614Z/bookings.json`).
+- **In the client:** `Amount.costaccount` and `purchasetaxaccount` are `Reference | None`, `group` is `AmountGroup | ""` (#80).
+- **In `bookamate-mock`:** the imported booking's amount answers the same.
 
 ## Tag assignments (`/bookings/tags/`)
 
