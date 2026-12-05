@@ -1,0 +1,46 @@
+# gitleaks: the default secret rules, plus the user's bookamat Subdomain.
+# The repository is public; a real Subdomain names a customer of bookamat and,
+# with the web UI's paths, their pages. Docs, tests and examples use placeholders.
+# Read by the pre-commit hook and by gitleaks-action in CI.
+# The placeholders, the same in every rule: example, your-subdomain, your-account
+# (in old commits, which CI scans too) and bookamat's own hosts www and api.
+
+[extend]
+useDefault = true
+
+[[rules]]
+id = "bookamat-subdomain-url"
+description = "A real bookamat Subdomain in a web UI address; use a placeholder such as example or <subdomain>."
+regex = '''(?i)\b([a-z0-9][a-z0-9-]*)\.bookamat\.com\b'''
+secretGroup = 1
+keywords = ["bookamat.com"]
+
+  [[rules.allowlists]]
+  regexTarget = "secret"
+  regexes = ['''(?i)^(example|your-subdomain|your-account|www|api)$''']
+
+# A setting on a line of its own: .env, shell, YAML, or a Python constant. The value
+# must end the line (a comment may follow), so code such as `= os.environ[...]` and an
+# empty value followed by the next line don't count.
+[[rules]]
+id = "bookamat-subdomain-setting"
+description = "A real bookamat Subdomain in BOOKAMATE_SUBDOMAIN; use a placeholder such as your-subdomain."
+regex = '''(?m)^[ \t]*(?:export[ \t]+)?BOOKAMATE_SUBDOMAIN[ \t]*[=:][ \t]*["']?([A-Za-z0-9][A-Za-z0-9-]*)["']?[ \t]*(?:#.*)?$'''
+secretGroup = 1
+keywords = ["bookamate_subdomain"]
+
+  [[rules.allowlists]]
+  regexTarget = "secret"
+  regexes = ['''(?i)^(example|your-subdomain|your-account|www|api)$''']
+
+# The name and a quoted value side by side: JSON, a dict, setenv("…", "…").
+[[rules]]
+id = "bookamat-subdomain-quoted"
+description = "A real bookamat Subdomain as the quoted value of BOOKAMATE_SUBDOMAIN; use a placeholder such as your-subdomain."
+regex = '''BOOKAMATE_SUBDOMAIN["'][ \t]*[:,=][ \t]*["']([A-Za-z0-9][A-Za-z0-9-]*)["']'''
+secretGroup = 1
+keywords = ["bookamate_subdomain"]
+
+  [[rules.allowlists]]
+  regexTarget = "secret"
+  regexes = ['''(?i)^(example|your-subdomain|your-account|www|api)$''']

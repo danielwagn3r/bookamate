@@ -112,6 +112,7 @@ def check_wording() -> int:
 
 
 def main() -> int:
+    """Generate ``_sync/``, or with ``--check`` return 1 if it is out of date."""
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument(
         "--check", action="store_true", help="fail if _sync/ is out of date or uses async wording"

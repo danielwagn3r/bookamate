@@ -81,7 +81,7 @@ SonarQube analysis runs locally against your own server, with the [command above
 
 ### Keeping secrets and real data out of the repo
 
-The repo is public and must never contain credentials or data from a real bookamat account. [gitleaks](https://github.com/gitleaks/gitleaks) checks this in the pre-commit hook and again in CI, since a local hook can be skipped. GitHub push protection is enabled as a further check.
+The repo is public and must never contain credentials or data from a real bookamat account. [gitleaks](https://github.com/gitleaks/gitleaks) checks this in the pre-commit hook and again in CI, since a local hook can be skipped. Besides secrets, it rejects a real Subdomain, in a web UI address or in `BOOKAMATE_SUBDOMAIN`: docs and examples use `example`, `your-subdomain` or `<subdomain>` (`.gitleaks.toml`). GitHub push protection is enabled as a further check.
 
 ### Credentials during development
 

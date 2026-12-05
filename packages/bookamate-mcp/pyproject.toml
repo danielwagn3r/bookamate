@@ -29,5 +29,5 @@ extend = "../../pyproject.toml"
 "bookamate_mock".msg = "Only tests may use bookamate_mock, through its pytest fixtures (ADR 0002)."
 "httpx".msg = "bookamate-mcp reaches bookamat only through bookamate's client (AGENTS.md)."
 
-[tool.ruff.lint.per-file-ignores]
+[tool.ruff.lint.extend-per-file-ignores]  # adds to the root's, which a per-file-ignores here would replace
 "tests/**" = ["TID251"]

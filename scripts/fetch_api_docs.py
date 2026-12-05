@@ -54,19 +54,24 @@ def page_names(index_html: str) -> list[str]:
 
 
 def folder_name(moment: datetime) -> str:
+    """Name a version's folder after ``moment``, in UTC."""
     return moment.astimezone(UTC).strftime(FOLDER_FORMAT)
 
 
 def read_pages(folder: Path | None) -> Pages:
+    """Read a version's pages by name; none if there is no folder."""
     if folder is None:
         return {}
     return {path.stem: path.read_bytes() for path in folder.glob("*.txt")}
 
 
 def current_folder(target: Path) -> Path | None:
-    """Return the folder ``latest`` points at, ``target`` itself if it still holds the
+    """Return the folder of the current version, or ``None`` if there is no mirror yet.
+
+    That is the folder ``latest`` points at, or ``target`` itself if it still holds the
     flat layout (``*.txt`` directly in it, no dated folders), or ``None`` if there is no
-    mirror yet."""
+    mirror yet.
+    """
     latest = target / LATEST
     if latest.is_symlink():
         return latest.resolve()
@@ -84,8 +89,10 @@ def point_latest(target: Path, name: str) -> None:
 
 
 def migrate_flat_layout(target: Path) -> Path:
-    """Move the flat ``*.txt`` files into a folder named after their newest modification
-    time and point ``latest`` at it."""
+    """Move the flat layout into a dated folder and point ``latest`` at it.
+
+    The folder is named after the files' newest modification time.
+    """
     files = sorted(target.glob("*.txt"))
     newest = max(path.stat().st_mtime for path in files)
     folder = target / folder_name(datetime.fromtimestamp(newest, UTC))
@@ -97,8 +104,10 @@ def migrate_flat_layout(target: Path) -> Path:
 
 
 def write_folder(target: Path, name: str, pages: Pages) -> Path:
-    """Write ``pages`` to a new folder ``name``; fail if it already exists. The folder
-    appears under its name only once every page is written."""
+    """Write ``pages`` to a new folder ``name``; fail if it already exists.
+
+    The folder appears under its name only once every page is written.
+    """
     folder = target / name
     if folder.exists():
         raise FileExistsError(f"{folder} already exists")
@@ -125,6 +134,8 @@ def newest_changelog_date(pages: Pages) -> str | None:
 
 
 class PageDiff(NamedTuple):
+    """Page names added, removed and changed between two versions."""
+
     added: list[str]
     removed: list[str]
     changed: list[str]
@@ -164,8 +175,10 @@ def is_covered(page: str, content: bytes, quoted: str) -> bool:
 
 
 def log_entry(name: str, base_name: str, old: Pages, new: Pages) -> str:
-    """Return the ``upstream-changes.md`` entry for version ``name``, compared with the
-    version in folder ``base_name``."""
+    """Return the ``upstream-changes.md`` entry for version ``name``.
+
+    It compares the version with the one in folder ``base_name``.
+    """
     since = newest_changelog_date(old)
     previous = since or "the previous version"
     entries = [entry for entry in changelog_entries(new) if since is None or entry[0] > since]
@@ -214,6 +227,7 @@ def add_log_entry(log: Path, entry: str) -> None:
 
 
 def main() -> int:
+    """Fetch the upstream docs and write or report the new version; return the exit status."""
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument(
         "--base-url", default=DEFAULT_BASE_URL, help=f"docs root (default: {DEFAULT_BASE_URL})"
