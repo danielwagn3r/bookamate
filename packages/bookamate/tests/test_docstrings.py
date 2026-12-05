@@ -11,6 +11,7 @@ import inspect
 import pkgutil
 from collections.abc import Iterator
 from types import ModuleType
+from typing import cast
 
 import bookamate
 
@@ -25,6 +26,19 @@ def _public(name: str) -> bool:
     return not name.startswith("_")
 
 
+def _function_of(attribute: object) -> object:
+    """Return the function behind a class attribute, else the attribute itself.
+
+    That is a property's getter, or the function of a class or static method.
+    """
+    if isinstance(attribute, property):
+        return attribute.fget
+    if isinstance(attribute, classmethod | staticmethod):
+        # Only the docstring matters here, not the function's signature.
+        return cast(object, attribute.__func__)  # pyright: ignore[reportUnknownMemberType]
+    return attribute
+
+
 def _undocumented() -> Iterator[str]:
     for module in _modules():
         for name, member in vars(module).items():
@@ -37,7 +51,7 @@ def _undocumented() -> Iterator[str]:
                 yield f"{module.__name__}.{name}"
             if inspect.isclass(member):
                 for attribute, value in vars(member).items():
-                    function = value.fget if isinstance(value, property) else value
+                    function = _function_of(value)
                     if _public(attribute) and inspect.isfunction(function) and not function.__doc__:
                         yield f"{module.__name__}.{name}.{attribute}"
 

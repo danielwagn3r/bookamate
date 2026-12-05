@@ -76,7 +76,10 @@ class SettingsData(TypedDict):
 
 
 class SettingsResult(TypedDict):
-    """Per-package, so ``context`` names the package (ADR 0006)."""
+    """The result of ``list_user_settings``: the package used, then its Settings.
+
+    Per-package, so ``context`` names the package (ADR 0006).
+    """
 
     context: PackageContext
     data: SettingsData

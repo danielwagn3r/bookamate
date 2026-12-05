@@ -180,7 +180,7 @@ def shape(value: Any) -> Shape:
 
 
 def alternatives(item: Shape) -> list[Shape]:
-    """``item`` itself, or each alternative of an ``anyOf``."""
+    """Return ``item`` itself, or each alternative of an ``anyOf``."""
     return list(item["anyOf"]) if isinstance(item, dict) and "anyOf" in item else [item]
 
 
@@ -246,7 +246,7 @@ def reduce(
 
 
 def first_id(body: bytes) -> str | None:
-    """The ``id`` of a list's first result, to probe its item path; ``None`` if empty."""
+    """Return the ``id`` of a list's first result, to probe its item path; ``None`` if empty."""
     try:
         results: list[dict[str, Any]] = json.loads(body).get("results") or []
     except ValueError, AttributeError:
