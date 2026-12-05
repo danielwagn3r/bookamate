@@ -46,7 +46,9 @@ As upstream documents them, unless noted:
 ## Tag assignments (`/bookings/tags/`)
 
 - **Upstream:** `tags_bookings.txt`: `ordering` by `id`, `booking`, `tag`, `name`; no default.
-- **Open:** the order without `ordering`. The live probe listed no tag assignments (`live/latest/tags_bookings/reads.json`), so it doesn't show. `bookamate-mock` orders by `id`, an assumption.
+- **Live:** list and detail answer `id`, `booking`, `tag`, `name`, as upstream documents; a booking's own `tags` hold `id`, `tag`, `name`.
+- **Verified:** 2026-12-05, run by the maintainer via `scripts/probe_api.py`, GET on `/bookings/tags/`, `/bookings/tags/{id}/` and `/bookings/`; shapes only (`live/2026-12-05T193050Z/tags_bookings/reads.json`, `bookings/reads.json`).
+- **Open:** the order without `ordering`. The probe records shapes only, so it doesn't show. `bookamate-mock` orders by `id`, an assumption.
 
 ## Write schema from OPTIONS
 
