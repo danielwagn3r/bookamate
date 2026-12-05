@@ -33,4 +33,6 @@ The examples across pages don't line up: the user's purchase tax account 3475 ac
 
 ## Not compared
 
-- Tags and foreign business bases: the probed account had none, so the probe shows no GET body for them; `scripts/check_models.py` compared their models with the write schema from OPTIONS only.
+- Foreign business bases: the probed account has none, so the probe shows no GET body for them; `scripts/check_models.py` compares their model with the write schema from OPTIONS only.
+- Tags are compared with their GET answers since the account has some: list and detail match `Tag`.
+  - **Verified:** 2026-12-05, run by the maintainer via `scripts/probe_api.py`, GET on `/preferences/tags/` and `/preferences/tags/{id}/`; shapes only (`live/2026-12-05T193050Z/tags/reads.json`).

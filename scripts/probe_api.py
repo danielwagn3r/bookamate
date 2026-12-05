@@ -7,8 +7,9 @@ and of a successful GET only its shape (keys, JSON types, string formats), never
 value. A ``{id}`` path uses the first id of its list; the id itself is not kept.
 
 A run that finds changes writes them to a new folder named after the run time (UTC,
-``YYYY-MM-DDTHHMMSSZ``), one ``<page>.json`` per upstream page, and points
-``live/latest`` at it. A run without changes writes nothing. Nothing is written unless
+``YYYY-MM-DDTHHMMSSZ``), one folder per upstream page with its answers split by
+purpose (``reads.json``, ``writes.json``, ``http.json``; see ``probe_layout.py``), and
+points ``live/latest`` at it. A run without changes writes nothing. Nothing is written unless
 every request is answered, and nothing at all for a base URL other than bookamat's.
 
 It calls the real account (about 130 requests): only the maintainer runs it, by hand,
@@ -31,6 +32,7 @@ from typing import Any
 from urllib.parse import parse_qsl, urlsplit
 
 from fetch_api_docs import DOCS, LATEST, compare, current_folder, folder_name, point_latest
+from probe_layout import FILES, file_path, page_of, split_page
 
 DEFAULT_BASE_URL = "https://www.bookamat.com/api/v1/"
 ENV_USERNAME = "BOOKAMATE_USERNAME"
@@ -60,7 +62,8 @@ HEADERS = {
 RATE_LIMIT_HEADER = re.compile(r"^(x-)?rate-?limit", re.IGNORECASE)
 
 type Shape = str | dict[str, Any]
-type Pages = dict[str, bytes]
+type Files = dict[str, bytes]
+"""A probe's files by their path in its folder, e.g. ``bookings/reads.json``."""
 
 
 class RateLimited(Exception):
@@ -262,8 +265,8 @@ def newest_package(body: bytes) -> str:
     return max(accounts, key=lambda account: account["year"])["url"].rstrip("/")
 
 
-def run(probe: Probe, pages: dict[str, list[str]], package: str | None) -> Pages:
-    """Probe every path; return one JSON document per page."""
+def run(probe: Probe, pages: dict[str, list[str]], package: str | None) -> Files:
+    """Probe every path; return each page's answers split into its files."""
     ids: dict[str, str] = {}
     no_id: dict[str, str] = {}  # list path: why there is no id
     result: dict[str, dict[str, Any]] = {}
@@ -305,48 +308,61 @@ def run(probe: Probe, pages: dict[str, list[str]], package: str | None) -> Pages
                     )
         result.setdefault(page, {})[path] = answers
         print(f"  {path}: " + ", ".join(f"{m} {a['status']}" for m, a in answers.items()))
+    return page_files(result)
+
+
+def page_files(result: dict[str, dict[str, Any]]) -> Files:
+    """Each page's answers, split by purpose, as the files of a probe folder."""
     return {
-        page: (json.dumps(paths, indent=2, ensure_ascii=False) + "\n").encode()
+        file_path(page, name): (json.dumps(content, indent=2, ensure_ascii=False) + "\n").encode()
         for page, paths in sorted(result.items())
+        for name, content in split_page(paths).items()
     }
 
 
-def read_pages(folder: Path | None) -> Pages:
-    """Read a probe's pages by name; none if there is no folder."""
+def read_files(folder: Path | None) -> Files:
+    """Read a probe's files by their path in its folder; none if there is no folder."""
     if folder is None:
         return {}
-    return {path.stem: path.read_bytes() for path in folder.glob("*.json")}
+    return {
+        file_path(page.name, name): (page / f"{name}.json").read_bytes()
+        for page in sorted(folder.iterdir())
+        if page.is_dir()
+        for name in FILES
+        if (page / f"{name}.json").exists()
+    }
 
 
-def write_folder(target: Path, name: str, pages: Pages) -> Path:
-    """Write ``pages`` to a new folder ``name``; it appears only once complete."""
+def write_folder(target: Path, name: str, files: Files) -> Path:
+    """Write ``files`` to a new folder ``name``; it appears only once complete."""
     folder = target / name
     if folder.exists():
         raise FileExistsError(f"{folder} already exists")
     partial = target / f".{name}.partial"
     shutil.rmtree(partial, ignore_errors=True)
     partial.mkdir(parents=True)
-    for page, content in pages.items():
-        (partial / f"{page}.json").write_bytes(content)
+    for file, content in files.items():
+        (partial / file).parent.mkdir(exist_ok=True)
+        (partial / file).write_bytes(content)
     partial.rename(folder)
     return folder
 
 
-def report(old: Pages, new: Pages) -> bool:
+def report(old: Files, new: Files) -> bool:
     """Print what changed from ``old`` to ``new``; return whether anything did.
 
-    Each changed page gets a diff.
+    Each changed file gets a diff, so it shows whether reads, writes or HTTP changed.
     """
     diff = compare(old, new)
     for label, group in zip(diff._fields, diff, strict=True):
         if group:
             print(f"{label}: {', '.join(group)}")
-    for page in diff.changed:
+    for file in diff.changed:
         lines = difflib.unified_diff(
-            old[page].decode().splitlines(),
-            new[page].decode().splitlines(),
-            f"latest/{page}.json",
-            f"new/{page}.json",
+            old[file].decode().splitlines(),
+            new[file].decode().splitlines(),
+            f"latest/{file}",
+            f"new/{file}",
             lineterm="",
             n=2,
         )
@@ -409,9 +425,10 @@ def main() -> int:
     print(f"{probe.count} requests")
 
     base = current_folder(TARGET)
-    old = read_pages(base)
+    old = read_files(base)
     if args.page:
-        old = {page: content for page, content in old.items() if page in new}
+        probed = {page_of(file) for file in new}
+        old = {file: content for file, content in old.items() if page_of(file) in probed}
     if not report(old, new):
         print("no changes, nothing written")
     elif dry_run:

@@ -20,7 +20,6 @@ Usage:
 """
 
 import argparse
-import json
 import re
 import sys
 import types
@@ -34,6 +33,7 @@ from annotated_types import MaxLen
 from bookamate import Client
 from bookamate._sync._resource import ReadableResource
 from bookamate.models._base import Response
+from probe_layout import merge_page, read_page
 from pydantic import BaseModel
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -59,10 +59,13 @@ def resources() -> list[ReadableResource[Response]]:
 
 
 def load_probe(folder: Path) -> dict[str, dict[str, Any]]:
-    """Every probed path, e.g. ``/user/settings/``, with its methods."""
+    """Every probed path, e.g. ``/user/settings/``, with its methods.
+
+    Joins each page's files (``probe_layout.py``) back into its answers.
+    """
     paths: dict[str, dict[str, Any]] = {}
-    for page in sorted(folder.glob("*.json")):
-        paths.update(json.loads(page.read_text()))
+    for page in sorted(path for path in folder.iterdir() if path.is_dir()):
+        paths.update(merge_page(read_page(page)))
     return paths
 
 
