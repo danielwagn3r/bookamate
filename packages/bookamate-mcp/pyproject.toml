@@ -1,14 +1,14 @@
 [project]
 name = "bookamate-mcp"
-version = "0.1.0.dev0"
+version = "0.1.0"
 description = "Unofficial local MCP server for the bookamat API, built on bookamate"
 readme = "README.md"
 license = "Apache-2.0"
 authors = [{ name = "Daniel Wagner", email = "daniel@wagners.name" }]
 requires-python = ">=3.14"
-dependencies = ["bookamate", "mcp>=2.3,<3"]
+dependencies = ["bookamate>=0.1.0", "mcp>=2.3,<3"]
 classifiers = [
-    "Development Status :: 2 - Pre-Alpha",
+    "Development Status :: 4 - Beta",
     "Programming Language :: Python :: 3",
 ]
 

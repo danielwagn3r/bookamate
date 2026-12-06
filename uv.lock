@@ -52,7 +52,7 @@ wheels = [
 
 [[package]]
 name = "bookamate"
-version = "0.1.0.dev0"
+version = "0.1.0"
 source = { editable = "packages/bookamate" }
 dependencies = [
     { name = "anyio" },
@@ -73,7 +73,7 @@ requires-dist = [
 
 [[package]]
 name = "bookamate-mcp"
-version = "0.1.0.dev0"
+version = "0.1.0"
 source = { editable = "packages/bookamate-mcp" }
 dependencies = [
     { name = "bookamate" },

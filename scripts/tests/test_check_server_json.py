@@ -1,6 +1,7 @@
 """``check_server_json.py`` on a copy of the files it reads, run as from the command line."""
 
 import json
+import re
 import shutil
 import sys
 from collections.abc import Callable
@@ -66,9 +67,9 @@ def set_package(field: str, value: str) -> Edit:
 
 def set_pyproject_version(root: Path) -> None:
     path = root / PYPROJECT
-    text = path.read_text()
-    assert 'version = "0.1.0.dev0"' in text
-    path.write_text(text.replace('version = "0.1.0.dev0"', 'version = "9.9.9"', 1))
+    text, count = re.subn(r'^version = ".*"$', 'version = "9.9.9"', path.read_text(), flags=re.M)
+    assert count == 1
+    path.write_text(text)
 
 
 def drop_marker(root: Path) -> None:
@@ -86,8 +87,8 @@ def add_marker(path: Path) -> Edit:
 @pytest.mark.parametrize(
     ("edit", "named"),
     [
-        (set_pyproject_version, [str(SERVER_JSON), "'0.1.0.dev0'", str(PYPROJECT), "'9.9.9'"]),
-        (set_listing("version", "9.9.9"), [f"{SERVER_JSON}: version is '9.9.9'", "'0.1.0.dev0'"]),
+        (set_pyproject_version, [str(SERVER_JSON), str(PYPROJECT), "'9.9.9'"]),
+        (set_listing("version", "9.9.9"), [f"{SERVER_JSON}: version is '9.9.9'"]),
         (set_package("version", "9.9.9"), [f"{SERVER_JSON}: packages[0].version is '9.9.9'"]),
         (
             set_listing("name", "name.wagners/x"),
