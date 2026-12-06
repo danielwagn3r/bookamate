@@ -1,6 +1,6 @@
 [project]
 name = "bookamate"
-version = "0.1.0.dev0"
+version = "0.1.0"
 description = "Unofficial typed Python client for the bookamat API, async with a generated sync variant"
 readme = "README.md"
 license = "Apache-2.0"
@@ -14,7 +14,7 @@ dependencies = [
     "stamina>=25.2",
 ]
 classifiers = [
-    "Development Status :: 2 - Pre-Alpha",
+    "Development Status :: 4 - Beta",
     "Programming Language :: Python :: 3",
     "Typing :: Typed",
 ]

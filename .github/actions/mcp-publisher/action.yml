@@ -1,0 +1,36 @@
+name: Install mcp-publisher
+description: >-
+  Downloads mcp-publisher at a pinned release and verifies its Sigstore bundle
+  with cosign, as in the MCP Registry's GitHub Actions guide. The binary is then
+  $RUNNER_TEMP/mcp-publisher/mcp-publisher.
+
+inputs:
+  version:
+    description: >-
+      The mcp-publisher release tag. Dependabot can't track this download:
+      bump it by hand, to a release at least a week old (as dependabot.yml's cooldown).
+    required: true
+
+runs:
+  using: composite
+  steps:
+    - uses: sigstore/cosign-installer@881c63bd87e38389154debd8331404ce7ca8a3ab  # v4.1.4
+    - name: Download and verify mcp-publisher
+      shell: bash
+      env:
+        MCP_PUBLISHER_VERSION: ${{ inputs.version }}
+      run: |
+        set -euo pipefail
+        dir="$RUNNER_TEMP/mcp-publisher"
+        mkdir -p "$dir" && cd "$dir"
+        archive="mcp-publisher_linux_amd64.tar.gz"
+        base_url="https://github.com/modelcontextprotocol/registry/releases/download/${MCP_PUBLISHER_VERSION}"
+        curl --fail --location --silent --show-error --output "$archive" "$base_url/$archive"
+        curl --fail --location --silent --show-error --output "$archive.sigstore.json" "$base_url/$archive.sigstore.json"
+        cosign verify-blob \
+          --bundle "$archive.sigstore.json" \
+          --certificate-identity "https://github.com/modelcontextprotocol/registry/.github/workflows/release.yml@refs/tags/${MCP_PUBLISHER_VERSION}" \
+          --certificate-oidc-issuer "https://token.actions.githubusercontent.com" \
+          "$archive"
+        tar xzf "$archive" mcp-publisher
+        rm -f "$archive" "$archive.sigstore.json"

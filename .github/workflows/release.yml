@@ -1,0 +1,123 @@
+# Releases one package per tag (#24): bookamate-vX.Y.Z → bookamate to PyPI;
+# bookamate-mcp-vX.Y.Z → bookamate-mcp to PyPI, then to the MCP Registry.
+# The PyPI trusted publishers are bound to this file's name: don't rename it (#23).
+# Every check runs in `ci` and `verify`, before the irreversible uploads.
+name: Release
+
+on:
+  push:
+    tags: ["bookamate-v*", "bookamate-mcp-v*"]
+
+permissions: {}
+
+# Not ci.yml's "<workflow>-<ref>": a called workflow's github.workflow is the caller's,
+# and group names compare without case, so the two must differ.
+concurrency:
+  group: release-tag-${{ github.ref }}
+  cancel-in-progress: false
+
+env:
+  # Bumped by hand: see .github/actions/mcp-publisher/action.yml.
+  MCP_PUBLISHER_VERSION: v1.8.21
+
+jobs:
+  ci:
+    name: CI on the tagged commit
+    uses: $/.github/workflows/ci.yml
+    permissions:
+      contents: read
+
+  verify:
+    name: verify
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    outputs:
+      package: ${{ steps.tag.outputs.package }}
+      version: ${{ steps.tag.outputs.version }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d  # v10.4.0
+        with:
+          enable-cache: false  # nothing cached feeds a release
+      # Standard-library scripts; --no-dev: the root project alone, on the Python its
+      # requires-python names, without installing the workspace.
+      # The tag names a package, its version is final and in pyproject.toml; for
+      # bookamate-mcp, the bookamate it requires is on PyPI.
+      - id: tag
+        run: uv run --locked --no-dev python scripts/check_release.py "$GITHUB_REF_NAME" >> "$GITHUB_OUTPUT"
+      - if: steps.tag.outputs.package == 'bookamate-mcp'
+        run: uv run --locked --no-dev python scripts/check_server_json.py
+      - if: steps.tag.outputs.package == 'bookamate-mcp'
+        uses: $/.github/actions/mcp-publisher
+        with:
+          version: ${{ env.MCP_PUBLISHER_VERSION }}
+      - if: steps.tag.outputs.package == 'bookamate-mcp'
+        working-directory: packages/bookamate-mcp
+        run: '"$RUNNER_TEMP/mcp-publisher/mcp-publisher" validate'
+
+  build:
+    name: build
+    needs: [ci, verify]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d  # v10.4.0
+        with:
+          enable-cache: false
+      # --no-sources: built as from PyPI, without the workspace's local sources.
+      - run: uv build --package "$PACKAGE" --no-sources --out-dir dist
+        env:
+          PACKAGE: ${{ needs.verify.outputs.package }}
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9  # v7.0.2
+        with:
+          name: dist
+          path: dist/
+          if-no-files-found: error
+
+  pypi:
+    name: pypi
+    needs: [verify, build]
+    runs-on: ubuntu-latest
+    environment:
+      name: pypi
+      url: https://pypi.org/project/${{ needs.verify.outputs.package }}/${{ needs.verify.outputs.version }}/
+    permissions:
+      id-token: write  # trusted publishing; also signs the PEP 740 attestations
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333  # v8.0.2
+        with:
+          name: dist
+          path: dist/
+      - uses: pypa/gh-action-pypi-publish@7245906fb61fa33a13554f9d5fb856fe61758086  # v1.14.3
+
+  registry:
+    name: registry
+    needs: [verify, pypi]
+    if: needs.verify.outputs.package == 'bookamate-mcp'
+    runs-on: ubuntu-latest
+    environment:
+      name: registry  # waits for the maintainer's approval (#23)
+      url: https://registry.modelcontextprotocol.io/v0/servers?search=name.wagners/bookamate-mcp
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: $/.github/actions/mcp-publisher
+        with:
+          version: ${{ env.MCP_PUBLISHER_VERSION }}
+      # The only step that sees the DNS key (ADR 0003); mcp-publisher reads it from
+      # MCP_PRIVATE_KEY, so it never appears on a command line.
+      - run: '"$RUNNER_TEMP/mcp-publisher/mcp-publisher" login dns --domain wagners.name'
+        env:
+          MCP_PRIVATE_KEY: ${{ secrets.MCP_REGISTRY_PRIVATE_KEY }}
+      - working-directory: packages/bookamate-mcp
+        run: '"$RUNNER_TEMP/mcp-publisher/mcp-publisher" publish'
