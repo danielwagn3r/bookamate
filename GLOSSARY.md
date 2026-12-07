@@ -62,3 +62,7 @@ _Avoid_: prefix, scope
 **Server name**:
 The permanent identity of `bookamate-mcp` in the MCP Registry, a namespace and a name joined by `/`: `name.wagners/bookamate-mcp`.
 _Avoid_: server ID, registry name, package name
+
+**Image**:
+The container image of `bookamate-mcp`, `ghcr.io/danielwagn3r/bookamate-mcp`, released with every version: the same local stdio server, which an agent starts with `docker run -i` (ADR 0015).
+_Avoid_: Docker image, container (that's a running instance), remote server

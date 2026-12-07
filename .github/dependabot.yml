@@ -1,4 +1,5 @@
-# Keeps the SHA pins in .github/workflows/ up to date.
+# Keeps the SHA pins in .github/workflows/ up to date, and the digest of the container
+# image's base (packages/bookamate-mcp/Dockerfile, ADR 0015).
 version: 2
 updates:
   - package-ecosystem: github-actions
@@ -6,5 +7,11 @@ updates:
     schedule:
       interval: weekly
     # Wait a week before proposing a new release, so a compromised one can be pulled first.
+    cooldown:
+      default-days: 7
+  - package-ecosystem: docker
+    directory: /packages/bookamate-mcp
+    schedule:
+      interval: weekly
     cooldown:
       default-days: 7

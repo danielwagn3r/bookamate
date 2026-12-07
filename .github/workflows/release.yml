@@ -1,8 +1,9 @@
 # Releases both packages under one tag vX.Y.Z (ADR 0014): bookamate and bookamate-mcp
-# to PyPI, bookamate-mcp to the MCP Registry, and one GitHub Release with generated notes.
+# to PyPI, bookamate-mcp's container image to ghcr.io (ADR 0015), bookamate-mcp to the
+# MCP Registry, and one GitHub Release with generated notes.
 # The PyPI trusted publishers are bound to this file's name: don't rename it (#23).
-# Every check runs in `ci`, `verify` and `build` (on the built files), before the
-# irreversible uploads.
+# Every check runs in `ci`, `verify`, `build` (on the built files) and `image-test` (on
+# the image), before the irreversible uploads.
 name: Release
 
 on:
@@ -84,9 +85,37 @@ jobs:
           path: dist/
           if-no-files-found: error
 
+  image-test:
+    name: image-test
+    needs: [verify, build]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d  # v10.4.0
+        with:
+          enable-cache: false
+      - uses: $/.github/actions/image-context
+      # The runner's own platform (amd64) only, into its Docker; nothing is pushed.
+      - run: >-
+          docker build --file packages/bookamate-mcp/Dockerfile --build-arg VERSION="$VERSION"
+          --tag bookamate-mcp:test "$RUNNER_TEMP/image-context"
+        env:
+          VERSION: ${{ needs.verify.outputs.version }}
+      # Against bookamate-mock on the runner (--network host), with the README's
+      # --read-only and --cap-drop ALL and more, so the image is proven to run hardened.
+      - run: >-
+          uv run --locked python scripts/smoke_mcp.py --
+          docker run -i --rm --network host --read-only --cap-drop ALL
+          --security-opt no-new-privileges
+          -e BOOKAMATE_BASE_URL -e BOOKAMATE_USERNAME -e BOOKAMATE_API_KEY bookamate-mcp:test
+
   pypi:
     name: pypi
-    needs: [verify, build]
+    needs: [verify, build, image-test]
     runs-on: ubuntu-latest
     environment:
       name: pypi
@@ -138,9 +167,54 @@ jobs:
           GH_REPO: ${{ github.repository }}
           VERSION: ${{ needs.verify.outputs.version }}
 
+  image:
+    name: image
+    needs: [verify, pypi]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write  # pushes to ghcr.io
+      id-token: write  # signs the build provenance attestation
+      attestations: write  # stores it
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d  # v10.4.0
+        with:
+          enable-cache: false
+      - uses: $/.github/actions/image-context
+      - uses: docker/setup-qemu-action@99012661954931238ded8c8b007157a8430204e1  # v4.4.0
+      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069  # v4.4.1
+      - uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550  # v4.8.0
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ github.token }}
+      # Re-runnable: the same tags are pushed again. A version tag on ghcr.io can be
+      # overwritten, unlike PyPI; #102's guard keeps a new tag from reusing a version.
+      - id: push
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc  # v7.4.0
+        with:
+          context: ${{ runner.temp }}/image-context
+          file: packages/bookamate-mcp/Dockerfile
+          platforms: linux/amd64,linux/arm64
+          build-args: VERSION=${{ needs.verify.outputs.version }}
+          tags: |
+            ghcr.io/danielwagn3r/bookamate-mcp:${{ needs.verify.outputs.version }}
+            ghcr.io/danielwagn3r/bookamate-mcp:latest
+          push: true
+          sbom: true
+          provenance: mode=max
+      - uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8  # v4.2.2
+        with:
+          subject-name: ghcr.io/danielwagn3r/bookamate-mcp
+          subject-digest: ${{ steps.push.outputs.digest }}
+          push-to-registry: true
+
   registry:
     name: registry
-    needs: [pypi]
+    needs: [pypi, image]
     runs-on: ubuntu-latest
     environment:
       name: registry  # waits for the maintainer's approval (#23)

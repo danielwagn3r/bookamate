@@ -1,0 +1,20 @@
+name: Image build context
+description: >-
+  Assembles the build context of packages/bookamate-mcp/Dockerfile (ADR 0015) in
+  $RUNNER_TEMP/image-context: the release's own wheels from the `dist` artifact, the
+  bytes PyPI gets, and requirements.txt, the locked dependencies with hashes. Needs the
+  repository checked out and uv set up.
+
+runs:
+  using: composite
+  steps:
+    - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333  # v8.0.2
+      with:
+        name: dist
+        path: ${{ runner.temp }}/image-context
+    # --no-emit-workspace: bookamate and bookamate-mcp come from the wheels, not the lock.
+    - name: Export the locked dependencies
+      shell: bash
+      run: >-
+        uv export --package bookamate-mcp --no-dev --no-emit-workspace --frozen --no-header
+        --quiet --output-file "$RUNNER_TEMP/image-context/requirements.txt"

@@ -43,6 +43,38 @@ claude mcp add bookamate -- uvx --env-file /absolute/path/to/.env bookamate-mcp
 
 The path must be absolute: the agent starts the server from a working directory of its own.
 
+### Running the MCP server in Docker
+
+Each release is also a container image, `ghcr.io/danielwagn3r/bookamate-mcp`, for agents that start MCP servers through Docker (ADR 0015). It's the same local stdio server, not a hosted one: the agent runs `docker run -i`, and your credentials go in as environment variables when it starts. Name the release's version, `X.Y.Z`, rather than `latest`, so an update stays your choice. `--read-only` and `--cap-drop ALL` are optional, and recommended: the server writes nothing and needs no privileges.
+
+In Claude Code, `-e` before `--` hands the variables to `docker`, and `-e NAME` without a value passes them on into the container:
+
+```sh
+claude mcp add bookamate -e BOOKAMATE_USERNAME=<username> -e BOOKAMATE_API_KEY=<api key> -- \
+  docker run -i --rm --read-only --cap-drop ALL \
+  -e BOOKAMATE_USERNAME -e BOOKAMATE_API_KEY ghcr.io/danielwagn3r/bookamate-mcp:X.Y.Z
+```
+
+Claude Desktop (`claude_desktop_config.json`) and Gemini CLI (`settings.json`) take this shape. Others take the same `command`, `args` and `env` with fields of their own: VS Code's `mcp.json` under `servers`, with `"type": "stdio"`; Copilot CLI with `"type": "local"` and `"tools": ["*"]`; Mistral Vibe as `[[mcp_servers]]` in TOML, with `transport = "stdio"`. See `docs/research/dockerized-mcp-servers.md` for each.
+
+```json
+{
+  "mcpServers": {
+    "bookamate": {
+      "command": "docker",
+      "args": [
+        "run", "-i", "--rm", "--read-only", "--cap-drop", "ALL",
+        "-e", "BOOKAMATE_USERNAME", "-e", "BOOKAMATE_API_KEY",
+        "ghcr.io/danielwagn3r/bookamate-mcp:X.Y.Z"
+      ],
+      "env": { "BOOKAMATE_USERNAME": "<username>", "BOOKAMATE_API_KEY": "<api key>" }
+    }
+  }
+}
+```
+
+Add `-e BOOKAMATE_SUBDOMAIN` the same way for links into the web UI. claude.ai and ChatGPT accept only remote servers, so they can't use the image; see `docs/research/dockerized-mcp-servers.md`.
+
 ## Development
 
 ### Commands
@@ -63,7 +95,8 @@ Run from the repo root. Where a command needs an absolute path, replace `/path/t
 | Probe the live API, report only | `uv run --env-file .env python scripts/probe_api.py --dry-run` | Maintainer only, real account: GET, HEAD and OPTIONS on every documented path (about 130 requests), one at a time. Keeps status, headers, OPTIONS and error bodies, and only the shape of GET bodies. `--page bookings` for one upstream page, `--package at/2025` for another year |
 | Record the live probe | `uv run --env-file .env python scripts/probe_api.py` | Maintainer only; writes `docs/bookamat-api/live/<time>/`, one folder per upstream page with `reads.json` (GET), `writes.json` (write schemas from OPTIONS) and `http.json` (statuses, headers), and points `latest` at it when something changed |
 | Compare the models with the live probe | `uv run python scripts/check_models.py` | Local files only: reads `docs/bookamat-api/live/latest/`; lists each difference: fields, types and required from GET bodies; fields, types, read-only and max. length from OPTIONS where the resource takes writes; names write-only fields (writable, sent by no GET answer) without counting them |
-| Check the versions and `bookamate-mcp`'s MCP Registry listing | `uv run python scripts/check_server_json.py` | Local files only; also a pre-commit hook. Fails when the two packages' versions differ, `bookamate-mcp` doesn't pin `bookamate==<version>`, `server.json`'s versions differ from it, its name from the README's one `mcp-name` marker, its one package isn't PyPI's `bookamate-mcp`, or the client's README carries a marker |
+| Check the versions and `bookamate-mcp`'s MCP Registry listing | `uv run python scripts/check_server_json.py` | Local files only; also a pre-commit hook. Fails when the two packages' versions differ, `bookamate-mcp` doesn't pin `bookamate==<version>`, `server.json`'s versions differ from it, its name from the README's one `mcp-name` marker or the Dockerfile's one `io.modelcontextprotocol.server.name` label, its packages aren't exactly PyPI's `bookamate-mcp` and the image `ghcr.io/danielwagn3r/bookamate-mcp:<version>` with the same variables, or the client's README carries a marker |
+| Smoke-test a server command against the mock | `uv run python scripts/smoke_mcp.py -- <command>` | Starts `bookamate-mock`, runs the command over stdio with the `BOOKAMATE_*` variables pointing at it, and checks the tools and one read. `release.yml` runs it on the image: `-- docker run -i --rm --network host -e BOOKAMATE_BASE_URL -e BOOKAMATE_USERNAME -e BOOKAMATE_API_KEY bookamate-mcp:test` |
 | Check a release tag | `uv run python scripts/check_release.py vX.Y.Z` | What `release.yml` checks first: the tag is `vX.Y.Z` and both packages' version; see [Releasing](#releasing) |
 | Start the mock server | `uv run bookamate-mock` | Prints its base URL; `--host` and `--port` change it (default `127.0.0.1:8000`) |
 | MCP Inspector against the mock | `npx @modelcontextprotocol/inspector -e BOOKAMATE_BASE_URL=http://127.0.0.1:8000/api/v1/ -e BOOKAMATE_USERNAME=dev -e BOOKAMATE_API_KEY=dummy -- uv run --directory /path/to/bookamate bookamate-mcp` | Mock running. `-e` variables go before `--`. Optional: `--protocol-era auto` before `--` (web UI only; the Inspector defaults to `legacy`) |
@@ -167,14 +200,17 @@ The MCP Inspector lists the tools and shows their raw results, in a web UI or, w
 
 Both packages are released together, under one version and one tag `vX.Y.Z`, pushed from `main` (ADR 0014); `.github/workflows/release.yml` does the rest:
 
-1. Set the version, a final `X.Y.Z` ([SemVer](https://semver.org/), see `CODING_STANDARDS.md`), in both packages' `pyproject.toml`, in `bookamate-mcp`'s pin `bookamate==X.Y.Z`, and in both versions of its `server.json`. The `server-json` hook checks that they agree.
+1. Set the version, a final `X.Y.Z` ([SemVer](https://semver.org/), see `CODING_STANDARDS.md`), in both packages' `pyproject.toml`, in `bookamate-mcp`'s pin `bookamate==X.Y.Z`, and in its `server.json`: the version, the PyPI package's version and the image's tag. The `server-json` hook checks that they agree.
 2. Merge that through a pull request, then tag the merged commit and push the tag: `git tag vX.Y.Z <commit>` and `git push origin vX.Y.Z`. Only the repository admin can create these tags ("Protect release tags").
-3. The workflow runs CI on the tagged commit and checks the tag (`vX.Y.Z`, both packages' version), `server.json` and the pin, and `mcp-publisher validate`. Only then does it build both packages, check that each carries the license, and upload all four files to PyPI, with attestations.
-4. After the upload, two jobs run side by side:
+3. The workflow runs CI on the tagged commit and checks the tag (`vX.Y.Z`, both packages' version), `server.json` and the pin, and `mcp-publisher validate`. Then it builds both packages and checks that each carries the license. `image-test` builds the container image from those wheels and runs `scripts/smoke_mcp.py` against it and `bookamate-mock`. Only then does it upload all four files to PyPI, with attestations.
+4. After the upload, three jobs run side by side:
    - `github-release` creates the GitHub Release "bookamate X.Y.Z", with the files and GitHub's generated notes since the previous `v` tag; it's what PyPI's "Changelog" links to;
-   - `registry` waits for your approval in the `registry` environment, then publishes `server.json` to the MCP Registry as `name.wagners/bookamate-mcp`.
+   - `image` pushes the container image for amd64 and arm64 to `ghcr.io/danielwagn3r/bookamate-mcp`, tagged `X.Y.Z` and `latest`, with an SBOM, provenance and a GitHub attestation;
+   - `registry` waits for the image and for your approval in the `registry` environment, then publishes `server.json` to the MCP Registry as `name.wagners/bookamate-mcp`. The MCP Registry pulls the image to check its label.
 
-A failed run can be re-run with "Re-run failed jobs", which reuses the first build: the PyPI upload skips files already there, and the GitHub Release only gets its files again. Avoid "Re-run all jobs" once anything is uploaded: it builds anew, and files that differ from PyPI's would be skipped there but attached to the GitHub Release. A version on PyPI or in the MCP Registry can't be replaced, so a fix needs a new version.
+The first release with an image needs one step by hand: a new ghcr.io package is private, and the MCP Registry only accepts images it can pull anonymously. While `registry` waits for approval, open the package (repository → Packages → `bookamate-mcp` → Package settings), change its visibility to Public, then approve.
+
+A failed run can be re-run with "Re-run failed jobs", which reuses the first build: the PyPI upload skips files already there, the GitHub Release only gets its files again, and the image is pushed again under the same tags. Avoid "Re-run all jobs" once anything is uploaded: it builds anew, and files that differ from PyPI's would be skipped there but attached to the GitHub Release. A version on PyPI or in the MCP Registry can't be replaced, so a fix needs a new version.
 
 Up to 0.1.1, each package had its own tags (`bookamate-v…`, `bookamate-mcp-v…`); they stay as history. 0.1.2 is the first release under one tag.
 
