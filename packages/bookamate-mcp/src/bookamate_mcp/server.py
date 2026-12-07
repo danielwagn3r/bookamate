@@ -337,8 +337,8 @@ Country = Annotated[
 
 async def resolved_package(
     ctx: SessionContext, client: AsyncClient, year: int | None, country: str | None
-) -> tuple[Account, AccountContext]:
-    """The Account the arguments name or default to, and its ``context`` fields."""
+) -> tuple[AsyncAccountClient, AccountContext]:
+    """The resources of the Account the arguments name or default to, and its ``context``."""
     accounts = await cache(ctx).list(client.accounts)
     account = resolve_account(accounts.value, country=country, year=year)
     context: AccountContext = {
@@ -346,7 +346,7 @@ async def resolved_package(
         "country": account.country_code,
         "year": account.year,
     }
-    return account, context
+    return client.account(account.country_code, account.year), context
 
 
 @dataclass(frozen=True)
@@ -384,7 +384,7 @@ async def run(
 
 def tool_error(error: BookamatError) -> CallToolResult:
     """Return ``error`` as a tool execution error the model can read."""
-    lines = [f"{error.code}: {error.message}"]
+    lines = [str(error)]
     lines += [f"{field}: {text}" for field, texts in error.errors.items() for text in texts]
     return CallToolResult(content=[TextContent(type="text", text="\n".join(lines))], is_error=True)
 
@@ -432,8 +432,7 @@ async def list_user_settings(
     """
 
     async def build(client: AsyncClient) -> dict[str, Any]:
-        account, context = await resolved_package(ctx, client, year, country)
-        package = client.account(account.country_code, account.year)
+        package, context = await resolved_package(ctx, client, year, country)
         settings = await cache(ctx).list(package.settings)
         results = [setting.model_dump(mode="json") for setting in settings.value]
         return {
@@ -488,8 +487,8 @@ async def list_bookings(
     """
 
     async def build(client: AsyncClient) -> dict[str, Any]:
-        account, context = await resolved_package(ctx, client, year, country)
-        bookings = client.account(account.country_code, account.year).bookings
+        package, context = await resolved_package(ctx, client, year, country)
+        bookings = package.bookings
         lists = {
             "booked": bookings.list,
             "open": bookings.list_open,
@@ -524,8 +523,8 @@ async def get_booking(
     """
 
     async def build(client: AsyncClient) -> dict[str, Any]:
-        account, context = await resolved_package(ctx, client, year, country)
-        booking = await client.account(account.country_code, account.year).bookings.get(id)
+        package, context = await resolved_package(ctx, client, year, country)
+        booking = await package.bookings.get(id)
         return {"context": context, "data": {"booking": booking.model_dump(mode="json")}}
 
     return await run(ctx, build)
@@ -566,8 +565,8 @@ async def list_inventories(
     """
 
     async def build(client: AsyncClient) -> dict[str, Any]:
-        account, context = await resolved_package(ctx, client, year, country)
-        inventories = client.account(account.country_code, account.year).inventories
+        package, context = await resolved_package(ctx, client, year, country)
+        inventories = package.inventories
         found = await inventories.list(ordering=ordering, limit=limit, page=page, **(filters or {}))
         return {
             "context": {**context, **page_context(found)},
@@ -599,8 +598,8 @@ async def get_inventory(
     """
 
     async def build(client: AsyncClient) -> dict[str, Any]:
-        account, context = await resolved_package(ctx, client, year, country)
-        inventory = await client.account(account.country_code, account.year).inventories.get(id)
+        package, context = await resolved_package(ctx, client, year, country)
+        inventory = await package.inventories.get(id)
         return {"context": context, "data": {"inventory": inventory.model_dump(mode="json")}}
 
     return await run(ctx, build)
@@ -673,8 +672,7 @@ async def list_attachments(
     """
 
     async def build(client: AsyncClient) -> dict[str, Any]:
-        account, context = await resolved_package(ctx, client, year, country)
-        package = client.account(account.country_code, account.year)
+        package, context = await resolved_package(ctx, client, year, country)
         found: AsyncPage[BookingAttachment] | AsyncPage[InventoryAttachment]
         if kind == "booking":
             found = await package.booking_attachments.list(
@@ -717,8 +715,7 @@ async def get_attachment(
     """
 
     async def build(client: AsyncClient) -> dict[str, Any]:
-        account, context = await resolved_package(ctx, client, year, country)
-        package = client.account(account.country_code, account.year)
+        package, context = await resolved_package(ctx, client, year, country)
         attachment = await attachments_of(package, kind).get(id)
         return {
             "context": context,
@@ -747,12 +744,11 @@ async def download_attachment(
     """
 
     async def build(client: AsyncClient) -> WithContent:
-        account, context = await resolved_package(ctx, client, year, country)
-        package = client.account(account.country_code, account.year)
+        package, context = await resolved_package(ctx, client, year, country)
         download = await attachments_of(package, kind).download(id)
         section = "bookings" if kind == "booking" else "inventories"
         uri = (
-            f"bookamat://{account.country_code}/{account.year}/{section}/attachments/"
+            f"bookamat://{context['country']}/{context['year']}/{section}/attachments/"
             f"{download.id}/{quote(download.name)}"
         )
         attachment = download.model_dump(mode="json", exclude={"mimetype", "file"})
@@ -874,8 +870,7 @@ async def lookup_configuration(
     """
 
     async def build(client: AsyncClient) -> dict[str, Any]:
-        account, context = await resolved_package(ctx, client, year, country)
-        package = client.account(account.country_code, account.year)
+        package, context = await resolved_package(ctx, client, year, country)
         resource: ListSource[Any] = getattr(package, kind)
         cached = await cache(ctx).list(resource)
         items = [item.model_dump(mode="json") for item in cached.value]
