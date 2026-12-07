@@ -176,7 +176,7 @@ Both packages are released together, under one version and one tag `vX.Y.Z`, pus
 
 A failed run can be re-run with "Re-run failed jobs", which reuses the first build: the PyPI upload skips files already there, and the GitHub Release only gets its files again. Avoid "Re-run all jobs" once anything is uploaded: it builds anew, and files that differ from PyPI's would be skipped there but attached to the GitHub Release. A version on PyPI or in the MCP Registry can't be replaced, so a fix needs a new version.
 
-Until 0.1.0, each package had its own tags (`bookamate-v…`, `bookamate-mcp-v…`); they stay as history.
+Up to 0.1.1, each package had its own tags (`bookamate-v…`, `bookamate-mcp-v…`); they stay as history. 0.1.2 is the first release under one tag.
 
 ### Trying writes against the mock server
 
