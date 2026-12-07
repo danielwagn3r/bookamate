@@ -44,7 +44,8 @@ async def test_list_user_settings_answers_from_the_cache_within_a_session(
 ) -> None:
     async with Client(mcp) as client:
         await client.call_tool("list_user_settings")
-        bookamate_mock.state.settings["/at/2026/"][0]["tax_percent"] = "10.00"
+        settings = bookamate_mock.state.configuration_list("at", 2026, "user/settings/")
+        settings[0]["tax_percent"] = "10.00"
         result = await client.call_tool("list_user_settings")
 
     assert result.structured_content is not None
@@ -107,7 +108,8 @@ async def test_after_refresh_configuration_list_user_settings_fetches_fresh_data
 ) -> None:
     async with Client(mcp) as client:
         await client.call_tool("list_user_settings")
-        bookamate_mock.state.settings["/at/2026/"][0]["tax_percent"] = "10.00"
+        settings = bookamate_mock.state.configuration_list("at", 2026, "user/settings/")
+        settings[0]["tax_percent"] = "10.00"
         await client.call_tool("refresh_configuration")
         result = await client.call_tool("list_user_settings")
 

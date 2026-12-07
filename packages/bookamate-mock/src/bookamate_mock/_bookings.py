@@ -8,7 +8,7 @@ on a filter that is silently ignored.
 
 from typing import Any
 
-from bookamate_mock._select import Selection, by_id
+from bookamate_mock._select import Selection, by_id, has_attachments, has_tag, title_contains
 
 # bookings.txt, "Liste der Buchungen": the two examples, moved to 2026. The second
 # example's cost account has its own id here (upstream repeats 2369 with another name).
@@ -162,7 +162,7 @@ def _amounts(booking: dict[str, Any], field: str) -> set[Any]:
 BOOKINGS = Selection(
     filters={
         "group": lambda booking, value: value in _amounts(booking, "group"),
-        "title_contains": lambda booking, value: value.lower() in booking["title"].lower(),
+        "title_contains": title_contains,
         "date_from": lambda booking, value: (
             booking["date"] is not None and booking["date"] >= value
         ),
@@ -170,8 +170,8 @@ BOOKINGS = Selection(
             booking["date"] is not None and booking["date"] <= value
         ),
         "costaccount": lambda booking, value: int(value) in _amounts(booking, "costaccount"),
-        "tag": lambda booking, value: int(value) in {tag["tag"] for tag in booking["tags"]},
-        "has_attachments": lambda booking, value: bool(booking["attachments"]) == (value == "true"),
+        "tag": has_tag,
+        "has_attachments": has_attachments,
     },
     ordering=("id", "title", "date", "date_invoice", "date_delivery", "create_date", "update_date"),
     default=("date", "title", "document_number"),
