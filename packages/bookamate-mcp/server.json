@@ -36,6 +36,30 @@
           "description": "Your subdomain, as in https://<subdomain>.bookamat.com/, for links into the web UI"
         }
       ]
+    },
+    {
+      "registryType": "oci",
+      "identifier": "ghcr.io/danielwagn3r/bookamate-mcp:0.1.2",
+      "transport": {
+        "type": "stdio"
+      },
+      "environmentVariables": [
+        {
+          "name": "BOOKAMATE_USERNAME",
+          "description": "Your bookamat username",
+          "isRequired": true
+        },
+        {
+          "name": "BOOKAMATE_API_KEY",
+          "description": "Your personal bookamat API key, under \"Mein Account\" in bookamat",
+          "isRequired": true,
+          "isSecret": true
+        },
+        {
+          "name": "BOOKAMATE_SUBDOMAIN",
+          "description": "Your subdomain, as in https://<subdomain>.bookamat.com/, for links into the web UI"
+        }
+      ]
     }
   ]
 }

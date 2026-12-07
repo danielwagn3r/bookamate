@@ -7,3 +7,5 @@ Unofficial local MCP server for the [bookamat API](https://www.bookamat.com/doku
 > **Status:** read-only tools: bookings, inventories, attachments and configuration; no writes yet. Tools may change before 1.0.
 
 See the [repository](https://github.com/danielwagn3r/bookamate) for setup.
+
+Also available as a container image for agents that start MCP servers through Docker: `docker run -i --rm ghcr.io/danielwagn3r/bookamate-mcp:<version>` with your credentials as `-e` variables; the repository's README shows the configuration.

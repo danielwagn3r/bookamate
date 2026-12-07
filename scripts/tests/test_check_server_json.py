@@ -12,6 +12,7 @@ import pytest
 from check_server_json import (
     CLIENT_PYPROJECT,
     CLIENT_README,
+    DOCKERFILE,
     PYPROJECT,
     README,
     SERVER_JSON,
@@ -26,8 +27,8 @@ type Edit = Callable[[Path], None]
 
 @pytest.fixture
 def root(tmp_path: Path) -> Path:
-    """A copy of the repo's five files the check reads, as committed."""
-    for path in (README, PYPROJECT, SERVER_JSON, CLIENT_README, CLIENT_PYPROJECT):
+    """A copy of the repo's six files the check reads, as committed."""
+    for path in (README, PYPROJECT, SERVER_JSON, CLIENT_README, CLIENT_PYPROJECT, DOCKERFILE):
         (tmp_path / path).parent.mkdir(parents=True, exist_ok=True)
         shutil.copy(ROOT / path, tmp_path / path)
     return tmp_path
@@ -60,14 +61,55 @@ def set_listing(field: str, value: str) -> Edit:
     return edit
 
 
-def set_package(field: str, value: str) -> Edit:
-    """Set a field of server.json's one package entry."""
+def edit_packages(change: Callable[[list[dict[str, Any]]], None]) -> Edit:
+    """Change server.json's package entries in place."""
 
     def edit(root: Path) -> None:
         path = root / SERVER_JSON
         listing: dict[str, Any] = json.loads(path.read_text())
-        listing["packages"][0][field] = value
+        change(listing["packages"])
         path.write_text(json.dumps(listing))
+
+    return edit
+
+
+def set_package(field: str, value: str, index: int = 0) -> Edit:
+    """Set a field of server.json's package entry at ``index`` (0: PyPI, 1: OCI)."""
+
+    def change(packages: list[dict[str, Any]]) -> None:
+        packages[index][field] = value
+
+    return edit_packages(change)
+
+
+def drop_package(index: int) -> Edit:
+    def change(packages: list[dict[str, Any]]) -> None:
+        del packages[index]
+
+    return edit_packages(change)
+
+
+def copy_package(index: int) -> Edit:
+    def change(packages: list[dict[str, Any]]) -> None:
+        packages.append(dict(packages[index]))
+
+    return edit_packages(change)
+
+
+def drop_oci_variable(packages: list[dict[str, Any]]) -> None:
+    packages[1]["environmentVariables"].pop()
+
+
+def set_label(line: str) -> Edit:
+    """Replace the Dockerfile's MCP Registry label line (empty: drop it)."""
+
+    def edit(root: Path) -> None:
+        path = root / DOCKERFILE
+        text, count = re.subn(
+            r"^LABEL io\.modelcontextprotocol\.server\.name=.*$", line, path.read_text(), flags=re.M
+        )
+        assert count == 1
+        path.write_text(text)
 
     return edit
 
@@ -126,7 +168,20 @@ def add_marker(path: Path) -> Edit:
         (drop_marker, [f"{README}: 0 markers"]),
         (add_marker(README), [f"{README}: 2 markers"]),
         (set_package("identifier", "bookamate"), ["packages[0].identifier is 'bookamate'"]),
-        (set_package("registryType", "npm"), ["packages[0].registryType is 'npm'"]),
+        (set_package("registryType", "npm"), ["no 'pypi' package", "'npm'"]),
+        (drop_package(1), ["no 'oci' package"]),
+        (copy_package(0), ["2 'pypi' packages"]),
+        (
+            set_package("identifier", "ghcr.io/danielwagn3r/bookamate-mcp:9.9.9", 1),
+            ["packages[1].identifier", ":9.9.9'", "'ghcr.io/danielwagn3r/bookamate-mcp:0."],
+        ),
+        (set_package("version", "0.1.2", 1), ["packages[1]", "'version'", "tag"]),
+        (edit_packages(drop_oci_variable), ["packages[1].environmentVariables", "packages[0]"]),
+        (
+            set_label('LABEL io.modelcontextprotocol.server.name="name.wagners/x"'),
+            [str(DOCKERFILE), "'name.wagners/x'", "'name.wagners/bookamate-mcp'"],
+        ),
+        (set_label(""), [str(DOCKERFILE), "0 labels"]),
         (add_marker(CLIENT_README), [f"{CLIENT_README}: carries a marker"]),
         (set_version(CLIENT_PYPROJECT), [str(CLIENT_PYPROJECT), "'9.9.9'", str(PYPROJECT)]),
         (require_client("bookamate>=0.1.0"), [str(PYPROJECT), "'bookamate>=0.1.0'", "bookamate=="]),
@@ -141,6 +196,13 @@ def add_marker(path: Path) -> Edit:
         "two markers",
         "identifier",
         "registry type",
+        "no OCI package",
+        "two PyPI packages",
+        "OCI tag",
+        "OCI version field",
+        "OCI variables differ",
+        "image label",
+        "no image label",
         "marker in the client's README",
         "client version",
         "client not pinned",
