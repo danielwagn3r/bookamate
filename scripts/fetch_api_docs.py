@@ -18,6 +18,7 @@ import re
 import shutil
 import sys
 import urllib.request
+from collections.abc import Mapping
 from datetime import UTC, datetime
 from pathlib import Path
 from typing import NamedTuple
@@ -103,21 +104,30 @@ def migrate_flat_layout(target: Path) -> Path:
     return folder
 
 
-def write_folder(target: Path, name: str, pages: Pages) -> Path:
-    """Write ``pages`` to a new folder ``name``; fail if it already exists.
+def write_folder(target: Path, name: str, files: Mapping[str, bytes]) -> Path:
+    """Write ``files``, by path within the folder, to a new folder ``name``.
 
-    The folder appears under its name only once every page is written.
+    Fails if it already exists. The folder appears under its name only once every
+    file is written.
     """
     folder = target / name
     if folder.exists():
         raise FileExistsError(f"{folder} already exists")
     partial = target / f".{name}.partial"
     shutil.rmtree(partial, ignore_errors=True)  # left behind by a run that crashed
-    partial.mkdir()
-    for page, content in pages.items():
-        (partial / f"{page}.txt").write_bytes(content)
+    partial.mkdir(parents=True)
+    for file, content in files.items():
+        (partial / file).parent.mkdir(exist_ok=True)
+        (partial / file).write_bytes(content)
     partial.rename(folder)
     return folder
+
+
+def print_diff(diff: PageDiff) -> None:
+    """Print each non-empty group of ``diff``: added, removed, changed."""
+    for label, group in zip(diff._fields, diff, strict=True):
+        if group:
+            print(f"{label}: {', '.join(group)}")
 
 
 def changelog_entries(pages: Pages) -> list[tuple[str, str]]:
@@ -257,9 +267,7 @@ def main() -> int:
 
     compared = "nothing" if base is None else "the flat mirror" if base == TARGET else base.name
     print(f"{len(new)} pages downloaded, compared with {compared}")
-    for label, group in zip(diff._fields, diff, strict=True):
-        if group:
-            print(f"{label}: {', '.join(group)}")
+    print_diff(diff)
     if CHANGELOG in new:
         print(f"changelog: {newest_changelog_date(new) or 'no dates found'}")
 
@@ -269,7 +277,8 @@ def main() -> int:
         print("dry run, nothing written")
     else:
         TARGET.mkdir(parents=True, exist_ok=True)
-        folder = write_folder(TARGET, folder_name(datetime.now(UTC)), new)
+        files = {f"{page}.txt": content for page, content in new.items()}
+        folder = write_folder(TARGET, folder_name(datetime.now(UTC)), files)
         point_latest(TARGET, folder.name)
         print(f"wrote {folder.name}, {LATEST} points at it")
         if base is None:

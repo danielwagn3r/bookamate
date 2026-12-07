@@ -6,7 +6,8 @@ from typing import Any
 
 import pytest
 from check_models import load_probe, main
-from probe_api import page_files, write_folder
+from fetch_api_docs import write_folder
+from probe_api import page_files
 
 from ._samples import PAGE
 
