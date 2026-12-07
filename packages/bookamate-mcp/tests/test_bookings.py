@@ -4,7 +4,6 @@ Bookings are never cached (ADR 0011): the mock's request log shows each read.
 """
 
 import asyncio
-from typing import Any
 
 import pytest
 from bookamate_mock import MockServer
@@ -12,6 +11,8 @@ from mcp import Client
 from mcp.types import CallToolResult
 
 from bookamate_mcp.server import mcp
+
+from ._results import structured
 
 
 def requests(mock: MockServer) -> list[tuple[str, dict[str, str]]]:
@@ -22,20 +23,8 @@ def booking_requests(mock: MockServer) -> list[tuple[str, dict[str, str]]]:
     return [(path, params) for path, params in requests(mock) if "/bookings/" in path]
 
 
-def structured(result: CallToolResult) -> dict[str, Any]:
-    assert not result.is_error, result.content
-    assert result.structured_content is not None
-    return result.structured_content
-
-
 def ids(result: CallToolResult) -> list[int]:
     return [booking["id"] for booking in structured(result)["data"]["bookings"]]
-
-
-@pytest.fixture
-def no_subdomain(monkeypatch: pytest.MonkeyPatch) -> None:
-    """No ``BOOKAMATE_SUBDOMAIN``, whatever the developer's environment sets."""
-    monkeypatch.delenv("BOOKAMATE_SUBDOMAIN", raising=False)
 
 
 @pytest.fixture

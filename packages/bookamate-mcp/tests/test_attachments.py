@@ -4,14 +4,15 @@ Attachments are never cached (ADR 0011): the mock's request log shows each read.
 """
 
 import base64
-from typing import Any
 
 import pytest
 from bookamate_mock import MockServer
 from mcp import Client
-from mcp.types import BlobResourceContents, CallToolResult, EmbeddedResource, TextContent
+from mcp.types import BlobResourceContents, EmbeddedResource, TextContent
 
 from bookamate_mcp.server import mcp
+
+from ._results import structured
 
 
 def attachment_requests(mock: MockServer) -> list[tuple[str, dict[str, str]]]:
@@ -20,12 +21,6 @@ def attachment_requests(mock: MockServer) -> list[tuple[str, dict[str, str]]]:
         for request in mock.state.requests
         if "/attachments/" in request.path
     ]
-
-
-def structured(result: CallToolResult) -> dict[str, Any]:
-    assert not result.is_error, result.content
-    assert result.structured_content is not None
-    return result.structured_content
 
 
 @pytest.mark.anyio

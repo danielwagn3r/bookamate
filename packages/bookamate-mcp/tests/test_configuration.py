@@ -4,7 +4,7 @@ Against ``bookamate-mock``: configuration is cached (ADR 0011), so the mock's re
 log shows which lookups reached bookamat.
 """
 
-from typing import Any, get_args
+from typing import get_args
 
 import pytest
 from bookamate_mock import MockServer
@@ -12,6 +12,8 @@ from mcp import Client
 from mcp.types import CallToolResult, Tool
 
 from bookamate_mcp.server import ConfigurationKind, mcp
+
+from ._results import structured
 
 # tags.txt, "Liste der Tags": the upstream example.
 TAGS = [
@@ -40,20 +42,8 @@ def requests(mock: MockServer) -> list[tuple[str, dict[str, str]]]:
     return [(request.path, request.params) for request in mock.state.requests]
 
 
-def structured(result: CallToolResult) -> dict[str, Any]:
-    assert not result.is_error, result.content
-    assert result.structured_content is not None
-    return result.structured_content
-
-
 def ids(result: CallToolResult) -> list[int]:
     return [item["id"] for item in structured(result)["data"]["items"]]
-
-
-@pytest.fixture
-def no_subdomain(monkeypatch: pytest.MonkeyPatch) -> None:
-    """No ``BOOKAMATE_SUBDOMAIN``, whatever the developer's environment sets."""
-    monkeypatch.delenv("BOOKAMATE_SUBDOMAIN", raising=False)
 
 
 @pytest.mark.anyio

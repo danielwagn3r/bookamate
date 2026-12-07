@@ -26,12 +26,6 @@ SETTING_2026 = {
 }
 
 
-@pytest.fixture
-def no_subdomain(monkeypatch: pytest.MonkeyPatch) -> None:
-    """No ``BOOKAMATE_SUBDOMAIN``, whatever the developer's environment sets."""
-    monkeypatch.delenv("BOOKAMATE_SUBDOMAIN", raising=False)
-
-
 @pytest.mark.anyio
 @pytest.mark.usefixtures("no_subdomain")
 async def test_without_arguments_lists_the_newest_packages_settings_with_its_context(
