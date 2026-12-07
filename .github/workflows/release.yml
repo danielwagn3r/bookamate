@@ -109,7 +109,7 @@ jobs:
       # called. With the README's --read-only and --cap-drop ALL and more, so the
       # image is proven to run hardened.
       - run: >-
-          uv run --locked python scripts/smoke_mcp.py --
+          uv run --locked --all-packages python scripts/smoke_mcp.py --
           docker run -i --rm --network none --read-only --cap-drop ALL
           --security-opt no-new-privileges bookamate-mcp:test
 
