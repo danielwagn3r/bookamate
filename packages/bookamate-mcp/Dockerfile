@@ -9,7 +9,7 @@
 #
 # Both stages name the base by digest; Dependabot keeps the two lines in step.
 
-FROM python:3.14-slim@sha256:f57c4c23b985d95deea5bc5249e2f9c8a512b4cc9d5d3fd31900cbd2f5f0a604 AS build
+FROM python:3.15-slim@sha256:08a4c22c92b79ec821a7ad49768480039ee5b7accac3955228e75366e30abc8e AS build
 RUN python -m venv --without-pip /opt/venv
 COPY requirements.txt /tmp/dist/
 # Hashes checked; no dependency resolution beyond the lock.
@@ -18,7 +18,7 @@ RUN python -m pip --python /opt/venv/bin/python install --no-cache-dir --no-deps
 COPY *.whl /tmp/dist/
 RUN python -m pip --python /opt/venv/bin/python install --no-cache-dir --no-deps /tmp/dist/*.whl
 
-FROM python:3.14-slim@sha256:f57c4c23b985d95deea5bc5249e2f9c8a512b4cc9d5d3fd31900cbd2f5f0a604
+FROM python:3.15-slim@sha256:08a4c22c92b79ec821a7ad49768480039ee5b7accac3955228e75366e30abc8e
 ARG VERSION
 # The MCP Registry reads this label to accept the image as the server's (ADR 0003);
 # scripts/check_server_json.py checks it against server.json's name.
