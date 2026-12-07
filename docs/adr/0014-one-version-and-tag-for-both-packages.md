@@ -26,7 +26,7 @@ Chosen option: "Lockstep", because it makes a release one decision with one tag,
 * `bookamate-mcp` requires exactly its own version of the client, `bookamate==X.Y.Z`: the combination released together is the one tested together. The same hook checks the pin.
 * Every tag `vX.Y.Z` releases both packages to PyPI, `bookamate-mcp` to the MCP Registry, and one GitHub Release (`.github/workflows/release.yml`).
 * SemVer applies to the pair: a breaking change in either package raises the major version of both (`CODING_STANDARDS.md`).
-* The earlier tags `bookamate-v0.1.0` and `bookamate-mcp-v0.1.0` and their GitHub Releases stay as history; `v0.1.1` is the first shared release.
+* The earlier per-package tags, `bookamate-v…` and `bookamate-mcp-v…` up to 0.1.1, and their GitHub Releases stay as history; `v0.1.2` is the first shared release. (0.1.1 was released through the per-package tags before this change was merged; a later `v0.1.1` tag published nothing new, and it and its release were removed, #102.)
 
 ### Consequences
 

@@ -9,12 +9,12 @@
     "subfolder": "packages/bookamate-mcp"
   },
   "websiteUrl": "https://github.com/danielwagn3r/bookamate#readme",
-  "version": "0.1.1",
+  "version": "0.1.2",
   "packages": [
     {
       "registryType": "pypi",
       "identifier": "bookamate-mcp",
-      "version": "0.1.1",
+      "version": "0.1.2",
       "runtimeHint": "uvx",
       "transport": {
         "type": "stdio"
