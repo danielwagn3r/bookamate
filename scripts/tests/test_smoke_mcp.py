@@ -1,6 +1,5 @@
 """``smoke_mcp.py`` against server commands, run as from the command line."""
 
-import os
 import sys
 
 import pytest
@@ -26,8 +25,8 @@ def test_the_workspace_server_passes(
     code, report = smoke([sys.executable, "-m", "bookamate_mcp"], monkeypatch, capsys)
 
     assert code == 0, report
+    assert "initialized: bookamate" in report
     assert "tools, as in this workspace" in report
-    assert "list_user_accounts: the mock's accounts" in report
 
 
 def test_a_server_that_exits_fails_naming_the_command(
@@ -49,13 +48,3 @@ def test_a_server_that_never_answers_fails_on_the_timeout(
 
     assert code == 1
     assert "2 s" in report
-
-
-def test_the_mock_settings_dont_outlive_the_run(
-    monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
-) -> None:
-    before = dict(os.environ)
-
-    smoke([sys.executable, "-c", "pass"], monkeypatch, capsys)
-
-    assert dict(os.environ) == before

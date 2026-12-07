@@ -1,64 +1,49 @@
-"""Smoke-test an MCP server command over stdio against bookamate-mock (#105).
+"""Smoke-test an MCP server command over stdio: it starts and lists this workspace's tools.
 
-Starts ``bookamate-mock`` on a free local port and runs the command with
-``BOOKAMATE_BASE_URL``, ``BOOKAMATE_USERNAME`` and ``BOOKAMATE_API_KEY`` pointing at it
-(mock credentials; never a real account). Over stdio it checks that the server
-initializes, lists exactly the tools of this workspace's ``bookamate-mcp``, and answers
-``list_user_accounts`` from the mock with the same data as that server does in process.
-``release.yml`` runs it against the container image before anything is published;
-``docker run -e NAME`` passes the variables on.
+Runs the command as an MCP client would and checks that the server initializes and
+lists exactly the tools of this workspace's ``bookamate-mcp``, in process (#105). No
+tool is called, so no credentials and no network are needed: ``release.yml`` runs it
+against the container image with ``--network none`` before anything is published.
+Calls against bookamat are the server's own tests' job, against ``bookamate-mock``.
 
-Needs the workspace (the mock, the MCP SDK and ``bookamate-mcp`` for the expected tools).
+Needs the workspace (the MCP SDK and ``bookamate-mcp`` for the expected tools).
 
-Usage, as one command line:
-    uv run python scripts/smoke_mcp.py -- docker run -i --rm --network host
-        -e BOOKAMATE_BASE_URL -e BOOKAMATE_USERNAME -e BOOKAMATE_API_KEY bookamate-mcp:test
+Usage:
+    uv run python scripts/smoke_mcp.py -- docker run -i --rm --network none bookamate-mcp:test
 """
 
 import argparse
-import os
 import sys
-from typing import Any
 
 import anyio
 from bookamate_mcp.server import mcp
-from bookamate_mock.server import MockServer
 from mcp import Client, ClientSession, StdioServerParameters
 from mcp.client.stdio import stdio_client
-
-MOCK_CREDENTIALS = {"BOOKAMATE_USERNAME": "dev", "BOOKAMATE_API_KEY": "dummy"}
 
 
 class SmokeError(Exception):
     """What the server did wrong."""
 
 
-async def tools_and_accounts(session: ClientSession | Client) -> tuple[list[str], Any]:
-    """The server's tool names, and what ``list_user_accounts`` answers as data."""
-    tools = sorted(tool.name for tool in (await session.list_tools()).tools)
-    result = await session.call_tool("list_user_accounts", {})
-    content: dict[str, Any] = result.structured_content or {}
-    if result.is_error or "data" not in content:
-        raise SmokeError(f"list_user_accounts answered with an error: {result.content}")
-    return tools, content["data"]
+async def tool_names(session: ClientSession | Client) -> list[str]:
+    """The names of the tools the server lists, sorted."""
+    return sorted(tool.name for tool in (await session.list_tools()).tools)
 
 
 async def smoke(command: list[str]) -> list[str]:
-    """Check ``command`` against this workspace's server, in process; return what passed."""
+    """Check ``command`` against this workspace's server; return what passed."""
     async with Client(mcp) as client:
-        expected_tools, expected_data = await tools_and_accounts(client)
-    params = StdioServerParameters(command=command[0], args=command[1:], env=dict(os.environ))
+        expected = await tool_names(client)
+    params = StdioServerParameters(command=command[0], args=command[1:])
     async with stdio_client(params) as (read, write), ClientSession(read, write) as session:
         info = await session.initialize()
-        passed = [f"initialized: {info.server_info.name} {info.server_info.version}"]
-        tools, data = await tools_and_accounts(session)
-    if tools != expected_tools:
-        raise SmokeError(f"tools {tools}, expected this workspace's {expected_tools}")
-    passed.append(f"{len(tools)} tools, as in this workspace")
-    if data != expected_data:
-        raise SmokeError(f"list_user_accounts answered {data}, this workspace {expected_data}")
-    passed.append("list_user_accounts: the mock's accounts, as this workspace answers them")
-    return passed
+        tools = await tool_names(session)
+    if tools != expected:
+        raise SmokeError(f"tools {tools}, expected this workspace's {expected}")
+    return [
+        f"initialized: {' '.join(filter(None, (info.server_info.name, info.server_info.version)))}",
+        f"{len(tools)} tools, as in this workspace",
+    ]
 
 
 def main() -> int:
@@ -74,24 +59,17 @@ def main() -> int:
         with anyio.fail_after(timeout):
             return await smoke(command)
 
-    saved = dict(os.environ)
-    with MockServer() as mock:
-        # For both servers, the command and the one in process; restored afterwards.
-        os.environ.update({"BOOKAMATE_BASE_URL": mock.base_url, **MOCK_CREDENTIALS})
-        try:
-            passed = anyio.run(run)
-        except TimeoutError:
-            failure = f"no complete answer within {timeout:g} s"
-        except SmokeError as error:
-            failure = str(error)
-        except Exception as error:  # the server's failure, however it shows
-            failure = f"{type(error).__name__}: {error}"
-        else:
-            print("\n".join(passed))
-            return 0
-        finally:
-            os.environ.clear()
-            os.environ.update(saved)
+    try:
+        passed = anyio.run(run)
+    except TimeoutError:
+        failure = f"no complete answer within {timeout:g} s"
+    except SmokeError as error:
+        failure = str(error)
+    except Exception as error:  # the server's failure, however it shows
+        failure = f"{type(error).__name__}: {error}"
+    else:
+        print("\n".join(passed))
+        return 0
     print(f"Smoke test failed for {' '.join(command)}: {failure}", file=sys.stderr)
     return 1
 

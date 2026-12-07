@@ -105,13 +105,13 @@ jobs:
           --tag bookamate-mcp:test "$RUNNER_TEMP/image-context"
         env:
           VERSION: ${{ needs.verify.outputs.version }}
-      # Against bookamate-mock on the runner (--network host), with the README's
-      # --read-only and --cap-drop ALL and more, so the image is proven to run hardened.
+      # Starts and lists this workspace's tools over stdio. No network: no tool is
+      # called. With the README's --read-only and --cap-drop ALL and more, so the
+      # image is proven to run hardened.
       - run: >-
           uv run --locked python scripts/smoke_mcp.py --
-          docker run -i --rm --network host --read-only --cap-drop ALL
-          --security-opt no-new-privileges
-          -e BOOKAMATE_BASE_URL -e BOOKAMATE_USERNAME -e BOOKAMATE_API_KEY bookamate-mcp:test
+          docker run -i --rm --network none --read-only --cap-drop ALL
+          --security-opt no-new-privileges bookamate-mcp:test
 
   pypi:
     name: pypi
