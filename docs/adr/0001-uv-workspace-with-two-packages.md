@@ -1,5 +1,7 @@
 # Two packages in one uv workspace
 
+Partly superseded by [ADR 0014](0014-one-version-and-tag-for-both-packages.md): the packages are released together, under one version and tag, not each on its own.
+
 ## Context and Problem Statement
 
 The repo ships a client for the bookamat API and a local MCP server built on it.

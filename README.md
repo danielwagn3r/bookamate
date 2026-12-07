@@ -63,8 +63,8 @@ Run from the repo root. Where a command needs an absolute path, replace `/path/t
 | Probe the live API, report only | `uv run --env-file .env python scripts/probe_api.py --dry-run` | Maintainer only, real account: GET, HEAD and OPTIONS on every documented path (about 130 requests), one at a time. Keeps status, headers, OPTIONS and error bodies, and only the shape of GET bodies. `--page bookings` for one upstream page, `--package at/2025` for another year |
 | Record the live probe | `uv run --env-file .env python scripts/probe_api.py` | Maintainer only; writes `docs/bookamat-api/live/<time>/`, one folder per upstream page with `reads.json` (GET), `writes.json` (write schemas from OPTIONS) and `http.json` (statuses, headers), and points `latest` at it when something changed |
 | Compare the models with the live probe | `uv run python scripts/check_models.py` | Local files only: reads `docs/bookamat-api/live/latest/`; lists each difference: fields, types and required from GET bodies; fields, types, read-only and max. length from OPTIONS where the resource takes writes; names write-only fields (writable, sent by no GET answer) without counting them |
-| Check `bookamate-mcp`'s MCP Registry listing | `uv run python scripts/check_server_json.py` | Local files only; also a pre-commit hook. Fails when `server.json`'s versions differ from `packages/bookamate-mcp/pyproject.toml`; its name from the README's one `mcp-name` marker; its one package isn't PyPI's `bookamate-mcp`; or the client's README carries a marker. A release sets the version in `pyproject.toml` and copies it to both versions in `server.json` |
-| Check a release tag | `uv run python scripts/check_release.py bookamate-vX.Y.Z` | What `release.yml` checks before building; see [Releasing](#releasing). For `bookamate-mcp-v…` it asks PyPI whether the required `bookamate` is there |
+| Check the versions and `bookamate-mcp`'s MCP Registry listing | `uv run python scripts/check_server_json.py` | Local files only; also a pre-commit hook. Fails when the two packages' versions differ, `bookamate-mcp` doesn't pin `bookamate==<version>`, `server.json`'s versions differ from it, its name from the README's one `mcp-name` marker, its one package isn't PyPI's `bookamate-mcp`, or the client's README carries a marker |
+| Check a release tag | `uv run python scripts/check_release.py vX.Y.Z` | What `release.yml` checks first: the tag is `vX.Y.Z` and both packages' version; see [Releasing](#releasing) |
 | Start the mock server | `uv run bookamate-mock` | Prints its base URL; `--host` and `--port` change it (default `127.0.0.1:8000`) |
 | MCP Inspector against the mock | `npx @modelcontextprotocol/inspector -e BOOKAMATE_BASE_URL=http://127.0.0.1:8000/api/v1/ -e BOOKAMATE_USERNAME=dev -e BOOKAMATE_API_KEY=dummy -- uv run --directory /path/to/bookamate bookamate-mcp` | Mock running. `-e` variables go before `--`. Optional: `--protocol-era auto` before `--` (web UI only; the Inspector defaults to `legacy`) |
 | MCP Inspector against your account | `npx @modelcontextprotocol/inspector -- uv run --env-file /path/to/bookamate/.env --directory /path/to/bookamate bookamate-mcp` | Real account: read only. Optional: `--protocol-era auto` before `--` (web UI only) |
@@ -165,17 +165,18 @@ The MCP Inspector lists the tools and shows their raw results, in a web UI or, w
 
 ### Releasing
 
-Each package is released on its own, by pushing a tag named after it from `main` (ADR 0001); `.github/workflows/release.yml` does the rest:
+Both packages are released together, under one version and one tag `vX.Y.Z`, pushed from `main` (ADR 0014); `.github/workflows/release.yml` does the rest:
 
-1. Set the version in the package's `pyproject.toml`: a final version, `X.Y.Z` ([SemVer](https://semver.org/), see `CODING_STANDARDS.md`). For `bookamate-mcp`, also copy it to both versions in its `server.json` (the hook checks it), and raise its `bookamate>=` requirement if it needs a newer client.
-2. Merge that through a pull request, then tag the merged commit and push the tag: `git tag bookamate-vX.Y.Z <commit>` and `git push origin bookamate-vX.Y.Z` (or `bookamate-mcp-vX.Y.Z`). Only the repository admin can create these tags ("Protect release tags").
-3. The workflow runs CI on the tagged commit and checks the tag: package, a final version equal to `pyproject.toml`'s, and for `bookamate-mcp` its `server.json` and that the `bookamate` it requires is on PyPI. Only then does it build and upload to PyPI, with attestations.
-4. For `bookamate-mcp` it then waits for your approval in the `registry` environment and publishes `server.json` to the MCP Registry as `name.wagners/bookamate-mcp`.
-5. After the PyPI upload it creates a GitHub Release for the tag, with the wheel and sdist and GitHub's generated notes since the package's previous tag; it's what PyPI's "Changelog" links to.
+1. Set the version, a final `X.Y.Z` ([SemVer](https://semver.org/), see `CODING_STANDARDS.md`), in both packages' `pyproject.toml`, in `bookamate-mcp`'s pin `bookamate==X.Y.Z`, and in both versions of its `server.json`. The `server-json` hook checks that they agree.
+2. Merge that through a pull request, then tag the merged commit and push the tag: `git tag vX.Y.Z <commit>` and `git push origin vX.Y.Z`. Only the repository admin can create these tags ("Protect release tags").
+3. The workflow runs CI on the tagged commit and checks the tag (`vX.Y.Z`, both packages' version), `server.json` and the pin, and `mcp-publisher validate`. Only then does it build both packages, check that each carries the license, and upload all four files to PyPI, with attestations.
+4. After the upload, two jobs run side by side:
+   - `github-release` creates the GitHub Release "bookamate X.Y.Z", with the files and GitHub's generated notes since the previous `v` tag; it's what PyPI's "Changelog" links to;
+   - `registry` waits for your approval in the `registry` environment, then publishes `server.json` to the MCP Registry as `name.wagners/bookamate-mcp`.
 
-A failed run that uploaded nothing can be re-run; a version on PyPI or in the MCP Registry can't be replaced, so a fix needs a new version.
+A failed run can be re-run with "Re-run failed jobs", which reuses the first build: the PyPI upload skips files already there, and the GitHub Release only gets its files again. Avoid "Re-run all jobs" once anything is uploaded: it builds anew, and files that differ from PyPI's would be skipped there but attached to the GitHub Release. A version on PyPI or in the MCP Registry can't be replaced, so a fix needs a new version.
 
-The very first release needs one manual step in between: PyPI takes the publisher of both projects only once as "pending". Tag `bookamate-v0.1.0` first; once it's on PyPI, add `bookamate-mcp`'s pending publisher on pypi.org (owner `danielwagn3r`, repository `bookamate`, workflow `release.yml`, environment `pypi`), then tag `bookamate-mcp-v0.1.0`.
+Until 0.1.0, each package had its own tags (`bookamate-v…`, `bookamate-mcp-v…`); they stay as history.
 
 ### Trying writes against the mock server
 

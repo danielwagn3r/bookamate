@@ -1,6 +1,5 @@
-# Releases one package per tag (#24): bookamate-vX.Y.Z → bookamate to PyPI;
-# bookamate-mcp-vX.Y.Z → bookamate-mcp to PyPI, then to the MCP Registry.
-# Each tag also gets a GitHub Release with generated notes (#98).
+# Releases both packages under one tag vX.Y.Z (ADR 0014): bookamate and bookamate-mcp
+# to PyPI, bookamate-mcp to the MCP Registry, and one GitHub Release with generated notes.
 # The PyPI trusted publishers are bound to this file's name: don't rename it (#23).
 # Every check runs in `ci`, `verify` and `build` (on the built files), before the
 # irreversible uploads.
@@ -8,7 +7,7 @@ name: Release
 
 on:
   push:
-    tags: ["bookamate-v*", "bookamate-mcp-v*"]
+    tags: ["v*"]
 
 permissions: {}
 
@@ -35,7 +34,6 @@ jobs:
     permissions:
       contents: read
     outputs:
-      package: ${{ steps.tag.outputs.package }}
       version: ${{ steps.tag.outputs.version }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
@@ -46,18 +44,15 @@ jobs:
           enable-cache: false  # nothing cached feeds a release
       # Standard-library scripts; --no-dev: the root project alone, on the Python its
       # requires-python names, without installing the workspace.
-      # The tag names a package, its version is final and in pyproject.toml; for
-      # bookamate-mcp, the bookamate it requires is on PyPI.
+      # The tag is vX.Y.Z and both packages' version.
       - id: tag
         run: uv run --locked --no-dev python scripts/check_release.py "$GITHUB_REF_NAME" >> "$GITHUB_OUTPUT"
-      - if: steps.tag.outputs.package == 'bookamate-mcp'
-        run: uv run --locked --no-dev python scripts/check_server_json.py
-      - if: steps.tag.outputs.package == 'bookamate-mcp'
-        uses: $/.github/actions/mcp-publisher
+      # server.json and the marker agree with the package; bookamate-mcp pins bookamate==X.Y.Z.
+      - run: uv run --locked --no-dev python scripts/check_server_json.py
+      - uses: $/.github/actions/mcp-publisher
         with:
           version: ${{ env.MCP_PUBLISHER_VERSION }}
-      - if: steps.tag.outputs.package == 'bookamate-mcp'
-        working-directory: packages/bookamate-mcp
+      - working-directory: packages/bookamate-mcp
         run: '"$RUNNER_TEMP/mcp-publisher/mcp-publisher" validate'
 
   build:
@@ -74,9 +69,9 @@ jobs:
         with:
           enable-cache: false
       # --no-sources: built as from PyPI, without the workspace's local sources.
-      - run: uv build --package "$PACKAGE" --no-sources --out-dir dist
-        env:
-          PACKAGE: ${{ needs.verify.outputs.package }}
+      - run: |
+          uv build --package bookamate --no-sources --out-dir dist
+          uv build --package bookamate-mcp --no-sources --out-dir dist
       # Apache-2.0 ships with the software: each distribution carries the root's text
       # (packages/<pkg>/LICENSE is a link to it; #98).
       - run: |
@@ -95,7 +90,7 @@ jobs:
     runs-on: ubuntu-latest
     environment:
       name: pypi
-      url: https://pypi.org/project/${{ needs.verify.outputs.package }}/${{ needs.verify.outputs.version }}/
+      url: https://pypi.org/project/bookamate-mcp/${{ needs.verify.outputs.version }}/
     permissions:
       id-token: write  # trusted publishing; also signs the PEP 740 attestations
     steps:
@@ -103,7 +98,11 @@ jobs:
         with:
           name: dist
           path: dist/
+      # Both projects' publishers share workflow and environment: one token, one upload.
+      # skip-existing: a re-run after a run that broke off uploads only what's missing.
       - uses: pypa/gh-action-pypi-publish@7245906fb61fa33a13554f9d5fb856fe61758086  # v1.14.3
+        with:
+          skip-existing: true
 
   github-release:
     name: github-release
@@ -116,8 +115,7 @@ jobs:
         with:
           name: dist
           path: dist/
-      # GitHub's generated notes, from this package's previous tag: GitHub's default,
-      # the latest tag before, may be the other package's. Re-runnable: an existing
+      # GitHub's generated notes since the previous vX.Y.Z tag. Re-runnable: an existing
       # release (e.g. from a run that broke off) only gets its files uploaded again.
       - run: |
           set -euo pipefail
@@ -125,25 +123,24 @@ jobs:
             gh release upload "$GITHUB_REF_NAME" dist/* --clobber
             exit 0
           fi
-          # This package's tags plus the current one, sorted by version: the line
-          # before the current tag is the previous release; none if it comes first.
+          # The v-tags plus the current one, sorted by version: the line before the
+          # current tag is the previous release; none if it comes first (then GitHub's
+          # default, the latest tag before, applies).
           previous=$(
-            { gh api "repos/$GH_REPO/git/matching-refs/tags/$PACKAGE-v" --jq '.[].ref | sub("refs/tags/"; "")'
+            { gh api "repos/$GH_REPO/git/matching-refs/tags/v" --jq '.[].ref | sub("refs/tags/"; "")'
               echo "$GITHUB_REF_NAME"; } | sort -uV | grep -B1 -xF "$GITHUB_REF_NAME" | head -n1
           )
           [[ "$previous" == "$GITHUB_REF_NAME" ]] && previous=""
           gh release create "$GITHUB_REF_NAME" dist/* --verify-tag --generate-notes \
-            --title "$PACKAGE $VERSION" ${previous:+--notes-start-tag "$previous"}
+            --title "bookamate $VERSION" ${previous:+--notes-start-tag "$previous"}
         env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
-          PACKAGE: ${{ needs.verify.outputs.package }}
           VERSION: ${{ needs.verify.outputs.version }}
 
   registry:
     name: registry
-    needs: [verify, pypi]
-    if: needs.verify.outputs.package == 'bookamate-mcp'
+    needs: [pypi]
     runs-on: ubuntu-latest
     environment:
       name: registry  # waits for the maintainer's approval (#23)

@@ -16,7 +16,7 @@ keywords = [
     "mcp-server",
     "model-context-protocol",
 ]
-dependencies = ["bookamate>=0.1.0", "mcp>=2.3,<3"]
+dependencies = ["bookamate==0.1.1", "mcp>=2.3,<3"]
 classifiers = [
     "Development Status :: 4 - Beta",
     "Environment :: Console",
