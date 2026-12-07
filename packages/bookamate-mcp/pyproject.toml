@@ -1,22 +1,43 @@
 [project]
 name = "bookamate-mcp"
-version = "0.1.0"
+version = "0.1.1"
 description = "Unofficial local MCP server for the bookamat API, built on bookamate"
 readme = "README.md"
 license = "Apache-2.0"
+license-files = ["LICENSE"]  # a link to the repo root's, shipped in wheel and sdist
 authors = [{ name = "Daniel Wagner", email = "daniel@wagners.name" }]
 requires-python = ">=3.14"
+keywords = [
+    "bookamat",
+    "accounting",
+    "austria",
+    "bookkeeping",
+    "mcp",
+    "mcp-server",
+    "model-context-protocol",
+]
 dependencies = ["bookamate>=0.1.0", "mcp>=2.3,<3"]
 classifiers = [
     "Development Status :: 4 - Beta",
+    "Environment :: Console",
+    "Operating System :: OS Independent",
     "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3 :: Only",
+    "Programming Language :: Python :: 3.14",
+    "Programming Language :: Python :: 3.15",
+    "Topic :: Office/Business :: Financial :: Accounting",
+    "Typing :: Typed",
 ]
 
 [project.scripts]
 bookamate-mcp = "bookamate_mcp.server:main"
 
 [project.urls]
+Homepage = "https://github.com/danielwagn3r/bookamate"
+Documentation = "https://github.com/danielwagn3r/bookamate#readme"
 Repository = "https://github.com/danielwagn3r/bookamate"
+Issues = "https://github.com/danielwagn3r/bookamate/issues"
+Changelog = "https://github.com/danielwagn3r/bookamate/releases"
 
 [build-system]
 requires = ["uv_build>=0.12.21,<0.13.0"]
