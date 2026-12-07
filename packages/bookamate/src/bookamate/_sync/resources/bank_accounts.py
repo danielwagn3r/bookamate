@@ -11,8 +11,6 @@ class BankAccounts(ReadableResource[BankAccount], ListPage, ItemPage):
     """The user's bank accounts and other means of payment (Zahlungsmittelkonten)."""
 
     def __init__(self, transport: Transport, pages: AccountPages) -> None:
-        super().__init__(
-            transport, f"{pages.country}/{pages.year}/preferences/bankaccounts/", BankAccount
-        )
+        super().__init__(transport, pages.api_path("preferences/bankaccounts/"), BankAccount)
         ListPage.__init__(self, pages, "einstellungen/zahlungsmittelkonten/")
         ItemPage.__init__(self, pages, "einstellungen/zahlungsmittelkonto/{id}/")

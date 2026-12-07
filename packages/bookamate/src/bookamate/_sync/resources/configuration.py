@@ -17,7 +17,7 @@ class PredefinedCostAccounts(ReadableResource[PredefinedCostAccount]):
     def __init__(self, transport: Transport, pages: AccountPages) -> None:
         super().__init__(
             transport,
-            f"{pages.country}/{pages.year}/configuration/costaccounts/",
+            pages.api_path("configuration/costaccounts/"),
             PredefinedCostAccount,
         )
 
@@ -28,7 +28,7 @@ class PredefinedPurchaseTaxAccounts(ReadableResource[PredefinedPurchaseTaxAccoun
     def __init__(self, transport: Transport, pages: AccountPages) -> None:
         super().__init__(
             transport,
-            f"{pages.country}/{pages.year}/configuration/purchasetaxaccounts/",
+            pages.api_path("configuration/purchasetaxaccounts/"),
             PredefinedPurchaseTaxAccount,
         )
 
@@ -39,6 +39,6 @@ class DeductibilityTypes(ReadableResource[DeductibilityType]):
     def __init__(self, transport: Transport, pages: AccountPages) -> None:
         super().__init__(
             transport,
-            f"{pages.country}/{pages.year}/configuration/deductibilitytypes/",
+            pages.api_path("configuration/deductibilitytypes/"),
             DeductibilityType,
         )

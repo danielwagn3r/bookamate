@@ -13,7 +13,7 @@ class PurchaseTaxAccounts(ReadableResource[PurchaseTaxAccount], ListPage):
     def __init__(self, transport: Transport, pages: AccountPages) -> None:
         super().__init__(
             transport,
-            f"{pages.country}/{pages.year}/preferences/purchasetaxaccounts/",
+            pages.api_path("preferences/purchasetaxaccounts/"),
             PurchaseTaxAccount,
         )
         ListPage.__init__(self, pages, "einstellungen/umsatzsteuerkonten/")

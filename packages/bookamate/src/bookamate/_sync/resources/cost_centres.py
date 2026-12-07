@@ -11,7 +11,5 @@ class CostCentres(ReadableResource[CostCentre], ListPage):
     """The user's cost centres (Kostenstellen)."""
 
     def __init__(self, transport: Transport, pages: AccountPages) -> None:
-        super().__init__(
-            transport, f"{pages.country}/{pages.year}/preferences/costcentres/", CostCentre
-        )
+        super().__init__(transport, pages.api_path("preferences/costcentres/"), CostCentre)
         ListPage.__init__(self, pages, "einstellungen/kostenstellen/")

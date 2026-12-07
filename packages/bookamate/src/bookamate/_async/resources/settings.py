@@ -10,5 +10,5 @@ class Settings(ReadableResource[Setting], ListPage):
     """The Account's Settings (Grundeinstellungen); in the web UI under Einstellungen."""
 
     def __init__(self, transport: Transport, pages: AccountPages) -> None:
-        super().__init__(transport, f"{pages.country}/{pages.year}/user/settings/", Setting)
+        super().__init__(transport, pages.api_path("user/settings/"), Setting)
         ListPage.__init__(self, pages, "einstellungen/grundeinstellungen/")

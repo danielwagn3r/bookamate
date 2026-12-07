@@ -28,7 +28,7 @@ class Inventories(ReadableResource[Inventory], ListPage, ItemPage):
     """
 
     def __init__(self, transport: Transport, pages: AccountPages) -> None:
-        super().__init__(transport, f"{pages.country}/{pages.year}/inventories/", Inventory)
+        super().__init__(transport, pages.api_path("inventories/"), Inventory)
         ListPage.__init__(self, pages, "anlagen/aktuell/")
         ItemPage.__init__(self, pages, "anlage/{id}/editieren/")
 
@@ -60,7 +60,7 @@ class InventoryTags(ReadableResource[InventoryTag]):
     """The tags assigned to the Account's inventories (Anlagentags)."""
 
     def __init__(self, transport: Transport, pages: AccountPages) -> None:
-        super().__init__(transport, f"{pages.country}/{pages.year}/inventories/tags/", InventoryTag)
+        super().__init__(transport, pages.api_path("inventories/tags/"), InventoryTag)
 
     async def list(
         self,
@@ -85,9 +85,5 @@ class InventoryTags(ReadableResource[InventoryTag]):
             BookamatError: If bookamat answers with an error status (``api:<status>``),
                 or with an answer that doesn't fit the model (``client:invalid_response``).
         """
-        filters = {
-            name: value
-            for name, value in (("inventory", inventory), ("tag", tag))
-            if value is not None
-        }
+        filters = {"inventory": inventory, "tag": tag}
         return await self._list(query(filters, ordering), limit=limit, page=page)

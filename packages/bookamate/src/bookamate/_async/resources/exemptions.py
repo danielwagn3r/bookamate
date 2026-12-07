@@ -10,4 +10,4 @@ class Exemptions(ReadableResource[Exemption]):
     """The Account's tax exemptions (Freibeträge), one item."""
 
     def __init__(self, transport: Transport, pages: AccountPages) -> None:
-        super().__init__(transport, f"{pages.country}/{pages.year}/user/exemptions/", Exemption)
+        super().__init__(transport, pages.api_path("user/exemptions/"), Exemption)

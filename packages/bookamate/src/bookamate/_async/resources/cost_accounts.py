@@ -10,7 +10,5 @@ class CostAccounts(ReadableResource[CostAccount], ListPage):
     """The cost accounts the user activated (Steuerkonten), as bookings use them."""
 
     def __init__(self, transport: Transport, pages: AccountPages) -> None:
-        super().__init__(
-            transport, f"{pages.country}/{pages.year}/preferences/costaccounts/", CostAccount
-        )
+        super().__init__(transport, pages.api_path("preferences/costaccounts/"), CostAccount)
         ListPage.__init__(self, pages, "einstellungen/steuerkonten/")

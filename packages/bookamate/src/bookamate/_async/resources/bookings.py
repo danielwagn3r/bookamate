@@ -35,7 +35,7 @@ class Bookings(ReadableResource[Booking], ListPage, ItemPage):
     def __init__(self, transport: Transport, pages: AccountPages) -> None:
         super().__init__(
             transport,
-            f"{pages.country}/{pages.year}/bookings/",
+            pages.api_path("bookings/"),
             Booking,
             other_lists=("open/", "deleted/", "imported/"),
         )
@@ -130,7 +130,7 @@ class BookingTags(ReadableResource[BookingTag]):
     """The tags assigned to the Account's bookings (Buchungstags)."""
 
     def __init__(self, transport: Transport, pages: AccountPages) -> None:
-        super().__init__(transport, f"{pages.country}/{pages.year}/bookings/tags/", BookingTag)
+        super().__init__(transport, pages.api_path("bookings/tags/"), BookingTag)
 
     async def list(
         self,
@@ -155,7 +155,5 @@ class BookingTags(ReadableResource[BookingTag]):
             BookamatError: If bookamat answers with an error status (``api:<status>``),
                 or with an answer that doesn't fit the model (``client:invalid_response``).
         """
-        filters = {
-            name: value for name, value in (("booking", booking), ("tag", tag)) if value is not None
-        }
+        filters = {"booking": booking, "tag": tag}
         return await self._list(query(filters, ordering), limit=limit, page=page)

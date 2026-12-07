@@ -12,6 +12,6 @@ class ForeignBusinessBases(ReadableResource[ForeignBusinessBase]):
     def __init__(self, transport: Transport, pages: AccountPages) -> None:
         super().__init__(
             transport,
-            f"{pages.country}/{pages.year}/preferences/foreignbusinessbases/",
+            pages.api_path("preferences/foreignbusinessbases/"),
             ForeignBusinessBase,
         )

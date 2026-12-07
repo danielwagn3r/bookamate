@@ -10,5 +10,5 @@ class Tags(ReadableResource[Tag], ListPage):
     """The user's tags (Tags)."""
 
     def __init__(self, transport: Transport, pages: AccountPages) -> None:
-        super().__init__(transport, f"{pages.country}/{pages.year}/preferences/tags/", Tag)
+        super().__init__(transport, pages.api_path("preferences/tags/"), Tag)
         ListPage.__init__(self, pages, "einstellungen/tags/")

@@ -40,7 +40,7 @@ def normalize_country(country: str) -> str:
 
 @dataclass(frozen=True)
 class AccountPages:
-    """Where one Account's pages live in the web UI (docs/bookamat-api/web-ui.md)."""
+    """Where one Account's resources live: API paths, and pages in the web UI (web-ui.md)."""
 
     subdomain: str | None
     """The user's Subdomain, normalized; ``None`` if none is configured."""
@@ -48,6 +48,10 @@ class AccountPages:
     """The Account's Country Code, normalized."""
     year: int
     """The Account's year."""
+
+    def api_path(self, path: str) -> str:
+        """The API path of ``path`` within the Account (e.g. ``"bookings/"``)."""
+        return f"{self.country}/{self.year}/{path}"
 
     def url(self, page: str) -> str:
         """The address of ``page``, relative to the Account (e.g. ``"dashboard/"``).
