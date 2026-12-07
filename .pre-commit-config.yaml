@@ -54,11 +54,11 @@ repos:
         pass_filenames: false
         files: ^\.github/
       - id: server-json
-        name: bookamate-mcp's server.json, README marker and version agree
+        name: both packages' version, the pin, server.json and README marker agree
         entry: uv run python scripts/check_server_json.py
         language: system
         pass_filenames: false
-        files: ^(packages/bookamate-mcp/(README\.md|pyproject\.toml|server\.json)|packages/bookamate/README\.md|scripts/check_server_json\.py)$
+        files: ^(packages/bookamate-mcp/(README\.md|pyproject\.toml|server\.json)|packages/bookamate/(README\.md|pyproject\.toml)|scripts/check_server_json\.py)$
       - id: uv-lock
         name: uv.lock is up to date
         entry: uv lock --check
