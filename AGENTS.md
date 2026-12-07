@@ -1,6 +1,6 @@
 # bookamate — agent guide
 
-Python client (`bookamate`) and local MCP server (`bookamate-mcp`) for the bookamat API, in one uv workspace, with an unpublished mock bookamat server (`bookamate-mock`) for tests. User-facing docs are in `README.md`; review standards in `CODING_STANDARDS.md`.
+Python client (`bookamate`) and local MCP server (`bookamate-mcp`) for the bookamat API, in one uv workspace, with an unpublished mock bookamat server (`bookamate-mock`) for tests. User-facing docs are in `README.md`; review standards in `CODING_STANDARDS.md`. Research notes, each claim cited from a primary source, are in `docs/research/`: read the one on a topic before deciding it, and check its date.
 
 Package names and commands use hyphens (`bookamate-mcp`, `bookamate-mock`); their import packages use underscores (`bookamate_mcp`, `bookamate_mock`). Use the underscore only where code imports it.
 
