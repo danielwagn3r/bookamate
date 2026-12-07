@@ -171,6 +171,7 @@ Each package is released on its own, by pushing a tag named after it from `main`
 2. Merge that through a pull request, then tag the merged commit and push the tag: `git tag bookamate-vX.Y.Z <commit>` and `git push origin bookamate-vX.Y.Z` (or `bookamate-mcp-vX.Y.Z`). Only the repository admin can create these tags ("Protect release tags").
 3. The workflow runs CI on the tagged commit and checks the tag: package, a final version equal to `pyproject.toml`'s, and for `bookamate-mcp` its `server.json` and that the `bookamate` it requires is on PyPI. Only then does it build and upload to PyPI, with attestations.
 4. For `bookamate-mcp` it then waits for your approval in the `registry` environment and publishes `server.json` to the MCP Registry as `name.wagners/bookamate-mcp`.
+5. After the PyPI upload it creates a GitHub Release for the tag, with the wheel and sdist and GitHub's generated notes since the package's previous tag; it's what PyPI's "Changelog" links to.
 
 A failed run that uploaded nothing can be re-run; a version on PyPI or in the MCP Registry can't be replaced, so a fix needs a new version.
 
