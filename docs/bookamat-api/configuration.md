@@ -20,6 +20,7 @@ No longer a deviation: since 2026-12-21, `configuration.txt` drops `group` from 
 - **Live:** `/configuration/costaccounts/` sends `id` and `name` only, as the user's cost accounts (`/preferences/costaccounts/`) do.
 - **In the client:** `PredefinedCostAccount.purchasetaxaccounts` is a list of `Reference` (`id`, `name`).
 - **In `bookamate-mock`:** `id` and `name` only.
+- **Reported upstream:** #32, section 3; resolved on 2026-12-21.
 
 ## Field formats
 
@@ -40,9 +41,39 @@ Since 2026-12-21 upstream gives each list's order without `ordering`. The client
 | Bank accounts, cost centres, foreign business bases | `"position"` |
 | Tags | `"name"` |
 
+## Activating a cost account or purchase tax account
+
+- **Upstream:** `cost_accounts.txt`, "Steuerkonto hinzufügen", and `purchasetax_accounts.txt`, "Umsatzsteuerkonto hinzufügen": a `POST` on the detail URL (`/preferences/costaccounts/{id}/`, `/preferences/purchasetaxaccounts/{id}/`) with the predefined account's id in the body (`costaccount`, `purchasetaxaccount`); the response, `200`, is the activated account with its own id.
+- **Live:** `OPTIONS` allows `POST` on the list URL (`Allow: GET, POST, HEAD, OPTIONS`), with one writable field, the predefined account's id. The detail URL allows `GET, PUT, PATCH, DELETE, HEAD, OPTIONS`, no `POST`.
+- **Verified:** 2026-12-05, run by the maintainer via `scripts/probe_api.py`, OPTIONS on both URLs of both pages (`live/2026-12-05T193050Z/cost_accounts/`, `purchasetax_accounts/`; unchanged on 2026-12-26). No `POST` was sent.
+- **Reading:** an activation is most likely a `POST` on the list URL with the predefined id in the body. The status (`200` as documented, or `201` as Django REST Framework answers a create) shows only with a real request.
+- **In the client and `bookamate-mock`:** nothing yet; neither writes preferences.
+- **Reported upstream:** #32, section 6.
+
+## `PUT` and `PATCH` on activated accounts
+
+- **Upstream:** the pages name GET, POST and DELETE only.
+- **Live:** the detail URLs allow `PUT` and `PATCH`; the `PUT` schema has one writable field, the predefined account's id. Same probe as above. No `PUT` or `PATCH` was sent.
+- **Open:** whether switching an activated account to another predefined one is supported, or the methods are a generic view's defaults.
+- **Reported upstream:** #32, section 6.
+
+## Method badges of "… hinzufügen" on cost centres and foreign business bases
+
+- **Upstream:** the HTML shows each path's method as a badge (`<div class="method-get …">`), which the mirrored text source drops. On `cost_centres.html`, "Kostenstelle hinzufügen", and `foreign_business_bases.html`, "Betriebsstätte hinzufügen", the badge says `GET`; the prose says `POST` on the list URL.
+- **Live:** `OPTIONS` on both list URLs allows `GET, POST, HEAD, OPTIONS`, as the prose says. Same probe as above.
+- **Reported upstream:** #32, section 6. #115 takes the methods from the badges and compares them with the probe.
+
+## `vatin` length of foreign business bases
+
+- **Upstream:** `foreign_business_bases.txt` gives max. 40 characters under "Felder" and max. 20 under the fields of "Betriebsstätte hinzufügen".
+- **Live:** `OPTIONS` on the list URL says `max_length` 30. Same probe as above (`foreign_business_bases/writes.json`).
+- **Reported upstream:** #32, section 6.
+
 ## Upstream examples disagree on ids
 
 The examples across pages don't line up: the user's purchase tax account 3475 activates `purchasetaxaccount` 210, while the predefined "Umsatzsteuer Inland" is 211; the predefined cost account 120 names its purchase tax account 212 "Umsatzsteuerfrei Inland (ohne Vorsteuerabzug)", while predefined 212 is "Vorsteuer Inland". `bookamate-mock` copies each example as it is, so its lists don't join by id either.
+
+Reported upstream: #32, section 6.
 
 ## Not compared
 

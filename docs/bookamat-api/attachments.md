@@ -20,6 +20,7 @@ Notes on the upstream pages `upstream/latest/attachments_bookings.txt` (Anhänge
 
 - **Upstream:** the attachment pages give `name` max. 50 characters; `inventories.txt`, "Felder (attachments)", gave 200 and gives 50 since 2026-12-21.
 - **Live:** `OPTIONS` says `max_length` 50 for writes.
+- **Reported upstream:** #32, section 6; resolved on 2026-12-21.
 
 ## In `bookamate-mock`
 
