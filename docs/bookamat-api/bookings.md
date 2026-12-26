@@ -15,12 +15,14 @@ Behaviour that applies to every resource (trailing slash, `OPTIONS`, `Content-Ty
 - **Verified (pages 2 and 9):** 2026-12-05, run by the maintainer via VS Code REST Client, `GET /api/v1/at/2026/bookings/?page=2` and `?page=9`, valid credentials, no other query parameters; `count`, `next` and `previous` only.
 - **Reading:** a client can follow `next` and `previous` as they come; the page number of a link is its `page` parameter, or 1 without one.
 - **Open:** whether `limit` and `page` combine (`?limit=100&page=2`) and whether `limit` is carried into `next` and `previous`, and what a page past the end answers.
+- **Reported upstream:** #32, section 6; resolved on 2026-12-21.
 
 ### Default ordering
 
 - **Upstream:** "Sortierung": `ordering` with `id`, `title`, `date`, `date_invoice`, `date_delivery`, `create_date`, `update_date`. Since 2026-12-21 it gives the default: `"date", "title", Belegnummer` (the document number, which isn't an `ordering` field).
 - **Live:** without `ordering`, results come by `date`, ascending. Bookings on the same `date` were in neither `id` nor `document_number` order. That doesn't contradict upstream's default, since `title` comes before the document number; whether they were in `title` order wasn't checked. Pass `ordering` (e.g. `date,id`) wherever the order matters, such as across pages: two bookings with the same date and title still have no defined order for a client, which can't sort by the document number.
 - **Descending:** `basics.txt`, "Filter, Sortierung", documents a minus before the field (`?ordering=-date`); it did so before 2026-12-21 as well, and `inventories.txt` now uses one as its default (`"-date_purchase"`). Not verified live. The client and the MCP tools offer ascending fields only.
+- **Reported upstream:** #32, section 6; resolved on 2026-12-21.
 
 ### Field formats
 
@@ -34,6 +36,7 @@ As upstream documents them, unless noted:
 - Amounts (`amount`, `amount_after_tax`, `tax_value`, the `deductibility_*` fields): strings with two decimals; they can be negative (credit notes, refunds), with `tax_value` and the computed values negative as well.
 - `amount_after_tax` equals `amount` with a non-zero `tax_value` for purchase tax accounts of the reverse-charge kind ("IG Erwerb von Leistungen", "Drittland Erwerb von Leistungen"): the tax is owed by the recipient and not contained in the gross amount.
 - `bankaccount`, `costaccount`, `purchasetaxaccount`: `{id, name}`; `attachments`: `{id, name, size}` with `size` in bytes; `tags`: an empty list when none.
+- **Reported upstream:** the timestamp examples, #32, section 6; resolved on 2026-12-21.
 
 ### Imported bookings: amounts without accounts (Deviation)
 
@@ -44,6 +47,7 @@ No longer a deviation: since 2026-12-21, "Liste der importierten Buchungen" docu
 - **Verified:** 2026-12-04, run by the maintainer via `scripts/probe_api.py`, `GET /api/v1/at/2026/bookings/imported/` with valid credentials; shapes only (`live/2026-12-04T205614Z/bookings.json`).
 - **In the client:** `Amount.costaccount` and `purchasetaxaccount` are `Reference | None`, `group` is `AmountGroup | ""` (#80).
 - **In `bookamate-mock`:** the imported booking's amount answers the same.
+- **Reported upstream:** #32, section 4; resolved on 2026-12-21.
 
 ### Imported bookings can't be changed
 
@@ -80,4 +84,13 @@ No longer a deviation: since 2026-12-21, "Liste der importierten Buchungen" docu
   | Max. 10 amounts per booking | stated | not visible (a validator) |
 
 - **Detail URL:** the probe of 2026-12-05 recorded `OPTIONS` on `/bookings/{id}/` and `/bookings/{id}/restore/`; both write schemas carry the same worldwide country lists (`live/2026-12-05T193050Z/bookings/writes.json`, unchanged on 2026-12-26).
-- **Open:** whether bookamat enforces the upstream country lists on `POST` beyond the choices.
+- **Open:** whether a `POST` rejects values outside upstream's country lists; the choices in `OPTIONS` don't show it.
+- **Reported upstream:** #32, section 6.
+
+## Restore (`/bookings/{id}/restore/`)
+
+- **Upstream:** "Buchung wiederherstellen": `POST`, named only by the HTML's method badge, which the mirrored text drops; no request body documented. The response is the restored booking.
+- **Live:** `OPTIONS` answers `Allow: POST, OPTIONS`, `HEAD` `405`, `GET` `405`; the `POST` schema is the full booking write schema, as on `/bookings/` (the same country lists included).
+- **Verified:** 2026-12-05, run by the maintainer via `scripts/probe_api.py` (`live/2026-12-05T193050Z/bookings/`), and 2026-12-09, run by the maintainer via VS Code REST Client, `OPTIONS` only.
+- **Open:** whether a `POST` takes an empty body; the schema is likely the serializer's, not a required body.
+- **Reported upstream:** #32, section 6.

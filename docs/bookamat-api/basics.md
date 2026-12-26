@@ -60,6 +60,7 @@ Notes on the upstream page `upstream/latest/basics.txt` (authentication, status 
 - **Verified:** 2026-12-03, run by the maintainer via VS Code REST Client, with valid credentials; response headers only. Only on `user/accounts/`; other resources probably answer the same.
 - **Reading:** without validators there are no conditional requests (`If-None-Match`, `If-Modified-Since`, `304`), and a `HEAD` can't tell whether data changed. bookamat neither sets a lifetime nor forbids keeping a response, so how long the MCP server caches is our decision (ADR 0005). The remaining request budget isn't visible before a `429`.
 - **In the client and `bookamate-mock`:** nothing to change; neither reads or sends these headers.
+- **Reported upstream:** #32, section 6, "Rate limits".
 
 ### URLs without the trailing slash: 301 to the slashed URL
 
@@ -123,3 +124,4 @@ Notes on the upstream page `upstream/latest/basics.txt` (authentication, status 
 - **Live:** JSON responses carry `Content-Type: application/json`, without `charset`.
 - **Verified:** 2026-12-04, run by the maintainer via VS Code REST Client: `GET` and `OPTIONS` on the bookings list, `OPTIONS` on `user/accounts/` and `user/settings/`.
 - **In the client and `bookamate-mock`:** nothing to change. JSON is UTF-8 by definition and httpx decodes it so; the mock already sends `application/json`.
+- **Reported upstream:** #32, section 6; resolved on 2026-12-21.

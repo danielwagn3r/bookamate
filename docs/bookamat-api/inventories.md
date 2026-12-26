@@ -13,12 +13,14 @@ Behaviour that applies to every resource (trailing slash, `OPTIONS`, pagination)
 - `tags`: `{id, tag, name}`, `id` the tag assignment's; `attachments`: `{id, name, size}`, as on bookings.
 - `amounts`: one entry per year, `{year, depreciation_percent, depreciation_amount, cumulated_depreciation, residual_value}`, decimals as strings with two places.
 - **Open:** `date_disposal`, `deductibility_declining_percent` and `deductibility_switch_year` were `null` in every probed inventory, so their set form isn't seen live; the client takes upstream's (a date, a decimal, an integer).
+- **Reported upstream:** the timestamp examples, #32, section 6; resolved on 2026-12-21 except the two named above.
 
 ## Default ordering
 
 - **Upstream:** "Sortierung": `ordering` with `id`, `title`, `date_purchase`, `date_commissioning`, `date_disposal`. Since 2026-12-21 the default is `"-date_purchase"`, newest purchase first, and the example reads `ordering=title,date_purchase` (before: `ordering=group,date`, fields inventories don't have).
 - **Not verified live:** the probe records shapes only.
 - **In `bookamate-mock`:** orders by `id`, an assumption from before the default was documented; it differs from upstream now. `list_inventories` still says "bookamat documents no order without it". Tag assignments: upstream's default is `"id"`, as the mock orders.
+- **Reported upstream:** the example `ordering=group,date`, #32, section 6; resolved on 2026-12-21.
 
 ## Write schema from OPTIONS
 
