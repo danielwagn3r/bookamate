@@ -7,7 +7,8 @@ Notes on the upstream pages `upstream/latest/attachments_bookings.txt` (Anhänge
 - **Verified:** 2026-12-05, run by the maintainer via `scripts/probe_api.py`, GET on the list, detail and download URL of both pages; shapes only, no file content recorded (`live/2026-12-05T193050Z/attachments_bookings/reads.json`, `attachments_inventories/reads.json`).
 - **Live:** as upstream documents: list and detail answer `id`, `booking` (or `inventory`), `name`, `size`; the download adds `mimetype` and `file`, the content Base64-encoded.
 - `mimetype`: upstream lists 20 types ("String (Auswahl)"). The client keeps it a `str`, not a `Choice`: a type bookamat adds later would otherwise make the whole download fail, and the code needs no meaning beyond itself.
-- **Open:** the order without `ordering`; the probe records shapes only. `bookamate-mock` orders by `id`, an assumption.
+- **Order without `ordering`:** `"id"`, as upstream documents since 2026-12-21 and as `bookamate-mock` already orders; not verified live, since the probe records shapes only.
+- **`ordering` by `name` and `size`:** upstream listed both before, but bookamat ignored them; the changelog of 2026-12-21 says they are applied now. `list_attachments` offers both. Not verified live.
 
 ## `file` is write-only
 
@@ -17,7 +18,7 @@ Notes on the upstream pages `upstream/latest/attachments_bookings.txt` (Anhänge
 
 ## Name length
 
-- **Upstream:** the attachment pages give `name` max. 50 characters; `inventories.txt`, "Felder (attachments)", gives 200.
+- **Upstream:** the attachment pages give `name` max. 50 characters; `inventories.txt`, "Felder (attachments)", gave 200 and gives 50 since 2026-12-21.
 - **Live:** `OPTIONS` says `max_length` 50 for writes.
 
 ## In `bookamate-mock`

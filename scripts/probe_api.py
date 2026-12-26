@@ -45,7 +45,8 @@ LIST_LIMIT = 100  # upstream's maximum page size: more items, a fuller shape
 # Pages that only quote other pages' paths as examples.
 SKIP_PAGES = {"basics", "general", "changelog"}
 UNPREFIXED = "/user/accounts/"  # user.txt, "Accounts": no <country>/<year>/ prefix
-PATH_LINE = re.compile(r"^\s+(/[a-z_{}/]+/(?:, /[a-z_{}/]+/)*)\s*$", re.MULTILINE)
+# A path line of a page; segments may carry digits (reports.txt: /reports/u1/, /reports/e1a/).
+PATH_LINE = re.compile(r"^\s+(/[a-z0-9_{}/]+/(?:, /[a-z0-9_{}/]+/)*)\s*$", re.MULTILINE)
 HEADERS = {
     "allow",
     "cache-control",

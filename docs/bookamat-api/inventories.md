@@ -7,7 +7,7 @@ Behaviour that applies to every resource (trailing slash, `OPTIONS`, pagination)
 ## Field formats
 
 - **Verified:** 2026-12-05, run by the maintainer via `scripts/probe_api.py`, GET on `/inventories/`, `/inventories/{id}/`, `/inventories/tags/` and `/inventories/tags/{id}/`; shapes only (`live/2026-12-05T193050Z/inventories/reads.json`, `tags_inventories/reads.json`).
-- `create_date`, `update_date`: with microseconds and without a time zone, as on bookings (`bookings.md`, "Field formats"). Upstream's examples have none, and two of them lack the `T`.
+- `create_date`, `update_date`: with microseconds and without a time zone, as on bookings (`bookings.md`, "Field formats"). Upstream's examples had none; since 2026-12-21 they carry microseconds, except two that still read `2015-01-1617:00:00` and `2015-05-1617:00:00` (no `T`, no fraction).
 - `description`, `seller`: `""` when not set, not `null`; `seller` can span several lines.
 - `deductibility_type`, `costaccount`, `costcentre`: `{id, name}`; `costcentre` `null` when not set.
 - `tags`: `{id, tag, name}`, `id` the tag assignment's; `attachments`: `{id, name, size}`, as on bookings.
@@ -16,8 +16,9 @@ Behaviour that applies to every resource (trailing slash, `OPTIONS`, pagination)
 
 ## Default ordering
 
-- **Upstream:** "Sortierung": `ordering` with `id`, `title`, `date_purchase`, `date_commissioning`, `date_disposal`; no default. Its example `ordering=group,date` names fields inventories don't have.
-- **Open:** the order without `ordering`; the probe records shapes only. `bookamate-mock` orders by `id`, an assumption, as it does for both tag assignment lists.
+- **Upstream:** "Sortierung": `ordering` with `id`, `title`, `date_purchase`, `date_commissioning`, `date_disposal`. Since 2026-12-21 the default is `"-date_purchase"`, newest purchase first, and the example reads `ordering=title,date_purchase` (before: `ordering=group,date`, fields inventories don't have).
+- **Not verified live:** the probe records shapes only.
+- **In `bookamate-mock`:** orders by `id`, an assumption from before the default was documented; it differs from upstream now. `list_inventories` still says "bookamat documents no order without it". Tag assignments: upstream's default is `"id"`, as the mock orders.
 
 ## Write schema from OPTIONS
 

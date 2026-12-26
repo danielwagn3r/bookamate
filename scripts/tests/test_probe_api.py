@@ -9,7 +9,7 @@ from pathlib import Path
 from typing import Any
 
 import pytest
-from probe_api import page_files, read_files, report, write_folder
+from probe_api import documented_paths, page_files, read_files, report, write_folder
 
 from ._samples import PAGE
 
@@ -55,3 +55,20 @@ def test_the_report_names_the_changed_file(capsys: pytest.CaptureFixture[str]) -
 
 def test_no_change_is_reported_as_none() -> None:
     assert report(page_files(probe(PAGE)), page_files(probe(PAGE))) is False
+
+
+def test_documented_paths_keep_digits(tmp_path: Path) -> None:
+    # reports.txt, as upstream writes its paths: two of them carry a digit.
+    (tmp_path / "reports.txt").write_text(
+        "Reports\n\n   /reports/uva/\n\n   /reports/u1/\n\n   /reports/zm/\n\n"
+        "   /reports/e1a/\n\n   /reports/u1/, /reports/u1/{id}/\n",
+        encoding="utf-8",
+    )
+
+    assert documented_paths(tmp_path)["reports"] == [
+        "/reports/uva/",
+        "/reports/u1/",
+        "/reports/zm/",
+        "/reports/e1a/",
+        "/reports/u1/{id}/",
+    ]

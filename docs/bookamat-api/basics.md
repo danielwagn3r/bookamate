@@ -20,6 +20,8 @@ Notes on the upstream page `upstream/latest/basics.txt` (authentication, status 
 - **No `WWW-Authenticate` header** on these `403` responses.
 - **In `bookamate-mock`:** a missing header, or one without the `ApiKey` scheme, answers `403` with `{"detail": "Anmeldedaten fehlen."}`. A wrong key can't be mocked, since the mock accepts any credentials.
 - **Reported upstream:** #32.
+- **Upstream since 2026-12-21:** "Statuscodes" documents `403` instead of `401`, "z.B. bei fehlenden oder falschen Zugangsdaten oder wenn kein aktives Jahrespaket vorhanden ist", with the message in the body. The status is no longer a deviation. The changelog adds: "Fehlermeldungen bei User Accounts werden jetzt ebenfalls in Englisch zurückgegeben (z.B. bei fehlenden Zugangsdaten)". Neither page gives the English text.
+- **Open:** the live body for missing credentials since that change; the table above is from 2026-11-30. `bookamate-mock` keeps the German message until the maintainer has run the request (ADR 0002).
 
 ### Packages without access: 403 or an HTML 404, not 401
 
@@ -36,7 +38,9 @@ Notes on the upstream page `upstream/latest/basics.txt` (authentication, status 
 - **Reading:** a year bookamat offers but the user has no active package for is `403` "Inactive user."; a year it doesn't offer has no URL at all, so Django's HTML `404` answers. Where the offered years end is unknown.
 - **In the client:** `api:403` with `Inactive user.`, and `api:404` with the generic message, since the HTML body isn't JSON. `list_user_settings` never asks for such a package: it checks the Accounts first.
 - **In `bookamate-mock`:** a package without an Account answers `403` "Inactive user." for the years 2015 to the newest Account's, and an HTML `404` for any other. The upper bound is an assumption.
-- **Reported upstream:** to be added to #32.
+- **Reported upstream:** #32, section 2.
+- **Upstream since 2026-12-21:** "Statuscodes" documents `403` for a missing active year package. The changelog says a missing package now answers "No active package." (`403` unchanged), and an invalid year or unknown URL a `404` "mit einer Fehlermeldung im Format JSON (bisher HTML)". Neither page gives the JSON body. "Authentifizierung" no longer says "ab 2015".
+- **Open:** the live answers since that change, for an offered year without a package and for a year outside the offered range; the table above is from 2026-12-03. Client and `bookamate-mock` keep the old behaviour until the maintainer has run the requests (ADR 0002).
 
 ## Undocumented behaviour
 
@@ -115,7 +119,7 @@ Notes on the upstream page `upstream/latest/basics.txt` (authentication, status 
 
 ### Content-Type without charset
 
-- **Upstream:** every response example shows `Content-Type: application/json; charset=utf-8`.
+- **Upstream:** every response example showed `Content-Type: application/json; charset=utf-8`. Since 2026-12-21 they show `application/json`, as live.
 - **Live:** JSON responses carry `Content-Type: application/json`, without `charset`.
 - **Verified:** 2026-12-04, run by the maintainer via VS Code REST Client: `GET` and `OPTIONS` on the bookings list, `OPTIONS` on `user/accounts/` and `user/settings/`.
 - **In the client and `bookamate-mock`:** nothing to change. JSON is UTF-8 by definition and httpx decodes it so; the mock already sends `application/json`.
