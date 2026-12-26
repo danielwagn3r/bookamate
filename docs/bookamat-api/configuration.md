@@ -14,7 +14,9 @@ The client reads each of them with `list()` and `get(id)` on the Account (`clien
 
 ## Nested purchase tax accounts of predefined cost accounts (Deviation)
 
-- **Upstream:** "Felder (purchasetaxaccounts)": each has `id`, `name` and `group` (the user group, "Vorsteuerabzugsberechtigt" or not).
+No longer a deviation: since 2026-12-21, `configuration.txt` drops `group` from the example and from "Felder (purchasetaxaccounts)". The heading keeps its name for the links to it.
+
+- **Upstream before 2026-12-21:** "Felder (purchasetaxaccounts)": each has `id`, `name` and `group` (the user group, "Vorsteuerabzugsberechtigt" or not).
 - **Live:** `/configuration/costaccounts/` sends `id` and `name` only, as the user's cost accounts (`/preferences/costaccounts/`) do.
 - **In the client:** `PredefinedCostAccount.purchasetaxaccounts` is a list of `Reference` (`id`, `name`).
 - **In `bookamate-mock`:** `id` and `name` only.
@@ -26,6 +28,17 @@ As upstream documents them, unless noted:
 - `tax_values` and `index_purchasetax` of purchase tax accounts: lists of strings, as upstream says; live, an item can also be `""`. The client keeps them as strings.
 - `deductibility_tax_percent`, `deductibility_amount_percent` of cost accounts: decimal strings, or `null` where any value is allowed.
 - `description`: can span several lines.
+
+## Default ordering
+
+Since 2026-12-21 upstream gives each list's order without `ordering`. The client and the MCP server don't pass `ordering` here; the configuration cache holds every page, so the order only shows in `lookup_configuration`'s output. Not verified live: the probe records shapes only.
+
+| List | Upstream default |
+| --- | --- |
+| Predefined cost accounts, predefined purchase tax accounts (`configuration.txt`) | position of the section, then position within it |
+| Cost accounts, purchase tax accounts (`cost_accounts.txt`, `purchasetax_accounts.txt`) | the order of the predefined accounts |
+| Bank accounts, cost centres, foreign business bases | `"position"` |
+| Tags | `"name"` |
 
 ## Upstream examples disagree on ids
 

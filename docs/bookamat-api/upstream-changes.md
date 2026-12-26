@@ -2,6 +2,63 @@
 
 Every version of the upstream bookamat docs in `docs/bookamat-api/upstream/` (gitignored, one folder per version, `latest` points at the newest) gets an entry here, newest first. `scripts/fetch_api_docs.py` writes the entry when a fetch finds changes: the upstream changelog entries since the previous version, and the evidence from comparing the two folders, with a note for each changed page the changelog entries don't name by its title or file name. The first fetch on a machine without a mirror has nothing to compare with and adds no entry. Before committing, check the noted pages with `diff -r`, and update the [impact table](impact.md) as its "Rows come from" says: the table, not this log, tracks what the changes mean for our code and whether that is handled.
 
+## 2026-12-26T202452Z
+
+Compared with `2026-11-30T160515Z`.
+
+Upstream changelog entries newer than 2026-11-30, quoted from `changelog.txt`:
+
+```text
+2026-12-21
+
+neu Reports für Umsatzsteuervoranmeldung (UVA), Umsatzsteuererklärung
+(U1), Zusammenfassende Meldung (ZM) und Einkommensteuererklärung
+(E1a).
+
+geändert Bei einem ungültigen Jahr bzw. einer unbekannten URL wird der
+Statuscode 404 jetzt mit einer Fehlermeldung im Format JSON
+zurückgegeben (bisher HTML).
+
+geändert Ohne aktives Jahrespaket lautet die Fehlermeldung jetzt No
+active package. (bisher Inactive user.). Der Statuscode 403 bleibt
+unverändert.
+
+korrigiert Fehlermeldungen bei User Accounts werden jetzt ebenfalls in
+Englisch zurückgegeben (z.B. bei fehlenden Zugangsdaten).
+
+korrigiert Die Sortierung nach name und size bei Anhängen zu Buchungen
+und Anhängen zu Anlagen wird jetzt berücksichtigt (bisher wurden diese
+Werte für ordering ignoriert).
+
+korrigiert Dokumentation: Statuscode 403 statt 401 bei fehlendem
+Zugriff (siehe Fehlermeldungen), mögliche null-Werte bei importierten
+Buchungen, Format für Datum/Zeit sowie kleinere Korrekturen und
+Ergänzungen.
+```
+
+Evidence:
+
+- Added: `reports`
+- Changed:
+  - `attachments_bookings`: +9 / -6 lines; not named in the changelog entries above
+  - `attachments_inventories`: +9 / -6 lines; not named in the changelog entries above
+  - `bank_accounts`: +8 / -5 lines; not named in the changelog entries above
+  - `basics`: +17 / -10 lines; not named in the changelog entries above
+  - `bookings`: +28 / -15 lines
+  - `changelog`: +26 / -0 lines
+  - `configuration`: +12 / -21 lines; not named in the changelog entries above
+  - `cost_accounts`: +8 / -2 lines; not named in the changelog entries above
+  - `cost_centres`: +9 / -6 lines; not named in the changelog entries above
+  - `foreign_business_bases`: +9 / -6 lines; not named in the changelog entries above
+  - `inventories`: +15 / -12 lines
+  - `purchasetax_accounts`: +8 / -2 lines; not named in the changelog entries above
+  - `tags`: +8 / -5 lines; not named in the changelog entries above
+  - `tags_bookings`: +9 / -6 lines; not named in the changelog entries above
+  - `tags_inventories`: +9 / -6 lines; not named in the changelog entries above
+  - `user`: +3 / -3 lines
+
+Affects: [impact table](impact.md), the rows linking this entry, and the row "Imported bookings can't be changed", which comes from `bookings.txt` without a changelog entry. Nothing in current code: `ordering` by `name` and `size` on attachments (`list_attachments` and the mock already apply both), and the corrected docs (`403` instead of `401`, `null` in imported amounts, timestamps with microseconds, default page size and `page`, `group` dropped from nested purchase tax accounts, attachment `name` max. 50, `Content-Type` without `charset`), which client and mock already follow. The pages the changelog doesn't name differ in the `Content-Type` of their examples and a documented default for `ordering`; `basics.txt` also changes the example year (`AT 2026`) and drops "ab 2015". Live, the probe of 2026-12-26 (`live/2026-12-26T202758Z/`) answers as on 2026-12-05 for every page but the new `reports`. Notes updated: `basics.md`, `bookings.md`, `configuration.md`, `inventories.md`, `attachments.md`, new `reports.md`.
+
 ## 2026-11-30T160515Z
 
 Compared with nothing: the refresh on 2026-11-30 overwrote the previous mirror in place, so the earlier version and its diff are lost (#36).
