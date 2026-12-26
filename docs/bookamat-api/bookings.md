@@ -10,7 +10,7 @@ Behaviour that applies to every resource (trailing slash, `OPTIONS`, `Content-Ty
 
 ### Pagination: page numbers, 10 per page
 
-- **Upstream:** `basics.txt`, "Pagination": lists answer `count`, `next`, `previous`, `results`; the `limit` query parameter sets the page size, at most 100. No default page size, no parameter for the page itself.
+- **Upstream:** `basics.txt`, "Pagination": lists answer `count`, `next`, `previous`, `results`; the `limit` query parameter sets the page size, at most 100. Since 2026-12-21 it also documents 10 results per page by default and the `page` parameter, counted from 1 (`?limit=50&page=2`), as seen live below.
 - **Live:** without parameters a page holds 10 results. `next` is an absolute URL with a page number, `https://www.bookamat.com/api/v1/at/2026/bookings/?page=2`; `previous` is `null` on the first page. On page 2, `previous` is the list URL without `page` (`https://www.bookamat.com/api/v1/at/2026/bookings/`); on later pages it carries `page=<n-1>`. On the last page (`?page=9` of 81 bookings), `next` is `null`. This is Django REST Framework's `PageNumberPagination`: a link to page 1 leaves `page` out.
 - **Verified (pages 2 and 9):** 2026-12-05, run by the maintainer via VS Code REST Client, `GET /api/v1/at/2026/bookings/?page=2` and `?page=9`, valid credentials, no other query parameters; `count`, `next` and `previous` only.
 - **Reading:** a client can follow `next` and `previous` as they come; the page number of a link is its `page` parameter, or 1 without one.
@@ -18,16 +18,16 @@ Behaviour that applies to every resource (trailing slash, `OPTIONS`, `Content-Ty
 
 ### Default ordering
 
-- **Upstream:** "Sortierung": `ordering` with `id`, `title`, `date`, `date_invoice`, `date_delivery`, `create_date`, `update_date`; no default.
-- **Live:** without `ordering`, results come by `date`, ascending. Bookings on the same `date` are in neither `id` nor `document_number` order, so the order among them is unspecified. Pass `ordering` (e.g. `date,id`) wherever the order matters, such as across pages.
-- **Open:** whether `ordering` takes a descending field (`-date`), as Django REST Framework's `OrderingFilter` does. Upstream doesn't document it, so the client and the MCP tool offer ascending fields only.
+- **Upstream:** "Sortierung": `ordering` with `id`, `title`, `date`, `date_invoice`, `date_delivery`, `create_date`, `update_date`. Since 2026-12-21 it gives the default: `"date", "title", Belegnummer` (the document number, which isn't an `ordering` field).
+- **Live:** without `ordering`, results come by `date`, ascending. Bookings on the same `date` were in neither `id` nor `document_number` order. That doesn't contradict upstream's default, since `title` comes before the document number; whether they were in `title` order wasn't checked. Pass `ordering` (e.g. `date,id`) wherever the order matters, such as across pages: two bookings with the same date and title still have no defined order for a client, which can't sort by the document number.
+- **Descending:** `basics.txt`, "Filter, Sortierung", documents a minus before the field (`?ordering=-date`); it did so before 2026-12-21 as well, and `inventories.txt` now uses one as its default (`"-date_purchase"`). Not verified live. The client and the MCP tools offer ascending fields only.
 
 ### Field formats
 
 As upstream documents them, unless noted:
 
 - Key order differs from upstream's example; irrelevant for JSON.
-- `create_date`, `update_date`: ISO 8601 with microseconds and without a time zone, `YYYY-MM-DDTHH:MM:SS.ffffff`. Upstream's examples have no fraction (`2015-01-01T11:00:00`). Neither says which time zone is meant, so the client keeps them naive (`LocalDateTime`), and the MCP tools' output schema describes them with a pattern instead of `format: "date-time"`, which RFC 3339 defines with a time zone (#80).
+- `create_date`, `update_date`: ISO 8601 with microseconds and without a time zone, `YYYY-MM-DDTHH:MM:SS.ffffff`. Upstream's examples had no fraction (`2015-01-01T11:00:00`); since 2026-12-21 `basics.txt`, "Felder", gives `YYYY-MM-DDThh:mm:ss.ffffff` and the examples carry microseconds. Neither says which time zone is meant, so the client keeps them naive (`LocalDateTime`), and the MCP tools' output schema describes them with a pattern instead of `format: "date-time"`, which RFC 3339 defines with a time zone (#80).
 - `date`, `date_invoice`, `date_delivery`: `YYYY-MM-DD`; `date_order` and `costcentre` can be `null`.
 - `vatin`, `country`, `description`, `country_dep`, `country_rec`: `""` when not set, not `null`. `country` can be `""` while `vatin` is set.
 - `description`: line breaks are `\r\n`.
@@ -37,18 +37,27 @@ As upstream documents them, unless noted:
 
 ### Imported bookings: amounts without accounts (Deviation)
 
-- **Upstream:** "Felder (amounts)": `group` is `"1"` or `"2"`; `costaccount` and `purchasetaxaccount` are objects (`{id, name}`); none is marked optional.
+No longer a deviation: since 2026-12-21, "Liste der importierten Buchungen" documents that `costaccount` and `purchasetaxaccount` are `null` while an imported amount has no account, and that `group` can then be `""`. The heading keeps its name for the links to it.
+
+- **Upstream before 2026-12-21:** "Felder (amounts)": `group` is `"1"` or `"2"`; `costaccount` and `purchasetaxaccount` are objects (`{id, name}`); none is marked optional.
 - **Live:** in `/bookings/imported/`, an amount has `costaccount: null`, `purchasetaxaccount: null` and `group: ""`. An imported booking isn't assigned yet; `bankaccount` is set.
 - **Verified:** 2026-12-04, run by the maintainer via `scripts/probe_api.py`, `GET /api/v1/at/2026/bookings/imported/` with valid credentials; shapes only (`live/2026-12-04T205614Z/bookings.json`).
 - **In the client:** `Amount.costaccount` and `purchasetaxaccount` are `Reference | None`, `group` is `AmountGroup | ""` (#80).
 - **In `bookamate-mock`:** the imported booking's amount answers the same.
 
+### Imported bookings can't be changed
+
+- **Upstream before 2026-12-21:** changing an imported booking turns it into a regular or open booking, depending on whether the change sets a date.
+- **Upstream since 2026-12-21:** "Importierte Buchungen können nicht geändert werden". To book an import, add a new booking and optionally delete the import. The changelog doesn't name this change.
+- **Not verified live:** no write has been sent. `OPTIONS` on `/bookings/{id}/` lists `PUT` for any id, so it can't tell an imported booking apart.
+- **In the MCP server:** `list_bookings` and `get_booking` describe status `"4"` as "imported (importiert, not yet edited)", which suggests an edit would turn it into another status.
+
 ## Tag assignments (`/bookings/tags/`)
 
-- **Upstream:** `tags_bookings.txt`: `ordering` by `id`, `booking`, `tag`, `name`; no default.
+- **Upstream:** `tags_bookings.txt`: `ordering` by `id`, `booking`, `tag`, `name`; default `"id"` since 2026-12-21.
 - **Live:** list and detail answer `id`, `booking`, `tag`, `name`, as upstream documents; a booking's own `tags` hold `id`, `tag`, `name`.
 - **Verified:** 2026-12-05, run by the maintainer via `scripts/probe_api.py`, GET on `/bookings/tags/`, `/bookings/tags/{id}/` and `/bookings/`; shapes only (`live/2026-12-05T193050Z/tags_bookings/reads.json`, `bookings/reads.json`).
-- **Open:** the order without `ordering`. The probe records shapes only, so it doesn't show. `bookamate-mock` orders by `id`, an assumption.
+- **Order without `ordering`:** `id`, as upstream documents since 2026-12-21 and as `bookamate-mock` already orders; not verified live, since the probe records shapes only.
 
 ## Write schema from OPTIONS
 
@@ -70,4 +79,5 @@ As upstream documents them, unless noted:
   | `costcentre`, `bankaccount`, `costaccount`, `purchasetaxaccount`, `foreign_business_base` | an id, "Ganzzahl" | `"type": "field"`, DRF's generic type for related fields; the id itself isn't described |
   | Max. 10 amounts per booking | stated | not visible (a validator) |
 
-- **Open:** whether bookamat enforces the upstream country lists on `POST` beyond the choices; what the detail URL's `OPTIONS` shows for `PUT` and `PATCH`.
+- **Detail URL:** the probe of 2026-12-05 recorded `OPTIONS` on `/bookings/{id}/` and `/bookings/{id}/restore/`; both write schemas carry the same worldwide country lists (`live/2026-12-05T193050Z/bookings/writes.json`, unchanged on 2026-12-26).
+- **Open:** whether bookamat enforces the upstream country lists on `POST` beyond the choices.
