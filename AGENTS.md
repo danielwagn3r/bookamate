@@ -39,7 +39,7 @@ The web UI pages of every resource are in `docs/bookamat-api/web-ui.md` (ADR 001
 
 - Never edit the mirror, and ask the maintainer before refreshing it.
 - Live API responses, in issues, PRs or notes: only the maintainer's (`docs/agents/issue-tracker.md`, "Responses from the live API").
-- After a refresh of the mirror, or on a Deviation from the upstream docs, and before committing: `docs/bookamat-api/impact.md`, "Rows come from".
+- A change in the upstream docs, from the dry run to the PR: the steps in `docs/bookamat-api/refresh.md`. On a Deviation from the upstream docs, before committing: `docs/bookamat-api/impact.md`, "Rows come from".
 
 ## Credentials
 
