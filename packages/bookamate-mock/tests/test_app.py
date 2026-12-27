@@ -11,19 +11,16 @@ from bookamate_mock import MockServer
 AUTH = {"Authorization": "ApiKey dev:dummy"}
 
 
-def test_rejects_requests_without_api_key(bookamate_mock: MockServer) -> None:
-    response = httpx.get(f"{bookamate_mock.base_url}at/2026/bookings/")
+@pytest.mark.parametrize("headers", [{}, {"Authorization": "Bearer dev:dummy"}])
+def test_a_missing_header_and_another_scheme_answer_403_alike(
+    bookamate_mock: MockServer, headers: dict[str, str]
+) -> None:
+    # docs/bookamat-api/basics.md, "Rejected credentials"
+    response = httpx.get(f"{bookamate_mock.base_url}user/accounts/", headers=headers)
 
     assert response.status_code == 403
-    assert response.json() == {"detail": "Anmeldedaten fehlen."}
-
-
-def test_rejects_malformed_api_key(bookamate_mock: MockServer) -> None:
-    response = httpx.get(
-        f"{bookamate_mock.base_url}at/2026/bookings/", headers={"Authorization": "Bearer x"}
-    )
-
-    assert response.status_code == 403
+    assert response.headers["content-type"] == "application/json"
+    assert response.json() == {"detail": "Authentication credentials were not provided."}
 
 
 def test_unmocked_endpoint_answers_501_and_names_it(bookamate_mock: MockServer) -> None:
@@ -167,22 +164,51 @@ def test_user_settings_answer_the_upstream_example_for_an_active_package(
     ]
 
 
-def test_a_year_bookamat_offers_without_an_active_package_answers_403_inactive_user(
+def test_a_year_bookamat_offers_without_an_active_package_answers_403(
     bookamate_mock: MockServer,
 ) -> None:
     # docs/bookamat-api/basics.md, "Packages without access"
     response = httpx.get(f"{bookamate_mock.base_url}at/2019/user/settings/", headers=AUTH)
 
     assert response.status_code == 403
-    assert response.json() == {"detail": "Inactive user."}
+    assert response.headers["content-type"] == "application/json"
+    assert response.json() == {"detail": "No active package."}
 
 
 @pytest.mark.parametrize("year", [1980, 2028])
-def test_a_year_bookamat_doesnt_offer_answers_404_with_an_html_page(
+def test_a_year_bookamat_doesnt_offer_answers_404_not_found(
     bookamate_mock: MockServer, year: int
 ) -> None:
     # docs/bookamat-api/basics.md, "Packages without access"
     response = httpx.get(f"{bookamate_mock.base_url}at/{year}/user/settings/", headers=AUTH)
 
     assert response.status_code == 404
-    assert response.headers["content-type"].startswith("text/html")
+    assert response.headers["content-type"] == "application/json"
+    assert response.json() == {"detail": "Not found."}
+
+
+@pytest.mark.parametrize(
+    ("path", "model"),
+    [
+        # Verified; the other model names are assumptions (docs/bookamat-api/basics.md,
+        # "Unknown ids").
+        ("at/2026/preferences/tags/", "Tag"),
+        ("user/accounts/", "Account"),
+        ("at/2026/user/settings/", "Setting"),
+        ("at/2026/bookings/", "Booking"),
+        ("at/2026/bookings/tags/", "BookingTag"),
+        ("at/2026/bookings/attachments/", "BookingAttachment"),
+        ("at/2026/inventories/", "Inventory"),
+        ("at/2026/inventories/tags/", "InventoryTag"),
+        ("at/2026/inventories/attachments/", "InventoryAttachment"),
+        ("at/2026/preferences/costcentres/", "CostCentre"),
+    ],
+)
+def test_an_unknown_id_answers_404_naming_the_model(
+    bookamate_mock: MockServer, path: str, model: str
+) -> None:
+    response = httpx.get(f"{bookamate_mock.base_url}{path}999999/", headers=AUTH)
+
+    assert response.status_code == 404
+    assert response.headers["content-type"] == "application/json"
+    assert response.json() == {"detail": f"No {model} matches the given query."}

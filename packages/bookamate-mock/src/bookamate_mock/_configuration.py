@@ -246,14 +246,20 @@ def _predefined_cost_accounts() -> list[dict[str, Any]]:
     return [*_PREDEFINED_COST_ACCOUNTS, *synthetic]
 
 
-CONFIGURATION_PATHS = (
-    "user/exemptions/",
-    "configuration/costaccounts/",
-    "configuration/purchasetaxaccounts/",
-    "configuration/deductibilitytypes/",
-    *_PREFERENCES,
-)
-"""The lists served, by their path within a package."""
+CONFIGURATION_MODELS = {
+    "user/exemptions/": "Exemption",
+    "configuration/costaccounts/": "PredefinedCostAccount",
+    "configuration/purchasetaxaccounts/": "PredefinedPurchaseTaxAccount",
+    "configuration/deductibilitytypes/": "DeductibilityType",
+    "preferences/bankaccounts/": "BankAccount",
+    "preferences/costaccounts/": "CostAccount",
+    "preferences/purchasetaxaccounts/": "PurchaseTaxAccount",
+    "preferences/costcentres/": "CostCentre",
+    "preferences/tags/": "Tag",
+    "preferences/foreignbusinessbases/": "ForeignBusinessBase",
+}
+"""The lists served, by their path within a package, with the model name an unknown id's
+``404`` gives. Only ``Tag`` is verified (docs/bookamat-api/basics.md, "Unknown ids")."""
 
 
 def initial_configuration(package_id: int) -> dict[str, list[dict[str, Any]]]:

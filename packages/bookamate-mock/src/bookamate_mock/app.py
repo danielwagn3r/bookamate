@@ -21,7 +21,7 @@ from starlette.exceptions import HTTPException as StarletteHTTPException
 
 from bookamate_mock._attachments import BOOKING_ATTACHMENTS, INVENTORY_ATTACHMENTS, download
 from bookamate_mock._bookings import BOOKING_TAGS, BOOKINGS, initial_bookings
-from bookamate_mock._configuration import CONFIGURATION_PATHS, initial_configuration
+from bookamate_mock._configuration import CONFIGURATION_MODELS, initial_configuration
 from bookamate_mock._inventories import INVENTORIES, INVENTORY_TAGS, initial_inventories
 from bookamate_mock._select import NotMocked, Selection, assignments, select
 
@@ -67,10 +67,6 @@ _PARALLEL_RETRY_AFTER = "1"
 _FIRST_YEAR = 2015
 
 
-# basics.md, "Packages without access": bookamat's HTML error page, shortened.
-_NOT_FOUND_PAGE = "<!DOCTYPE html><title>Seite nicht gefunden | bookamat</title>"
-
-
 # docs/bookamat-api/bookings.md, "Pagination": 10 results per page without ``limit``;
 # basics.txt, "Pagination": ``limit`` at most 100.
 _PAGE_SIZE = 10
@@ -106,7 +102,7 @@ class MockState:
         self.bookings: dict[str, list[dict[str, Any]]] = {}
         self.inventories: dict[str, list[dict[str, Any]]] = {}
         self.configuration: dict[str, dict[str, list[dict[str, Any]]]] = {}
-        self.errors: deque[JSONResponse] = deque()
+        self.errors: deque[Response] = deque()
         self.delays: deque[float] = deque()
         self.in_flight: set[str] = set()
         self.reset()
@@ -140,16 +136,18 @@ class MockState:
         self.requests = []
 
     def fail_next(
-        self, status_code: int, body: dict[str, Any], headers: dict[str, str] | None = None
+        self, status_code: int, body: dict[str, Any] | str, headers: dict[str, str] | None = None
     ) -> None:
         """Answer the next authenticated API request with this error instead.
 
         For errors the mock can't produce on its own (a reached limit, a server
         error). Each call queues one error, answered in order, one per request.
         Pass status codes and bodies the upstream docs give, so tests don't rest on
-        invented answers.
+        invented answers. A ``str`` body is sent as an HTML page, for an answer that
+        isn't JSON.
         """
-        self.errors.append(JSONResponse(body, status_code=status_code, headers=headers))
+        response = HTMLResponse if isinstance(body, str) else JSONResponse
+        self.errors.append(response(body, status_code=status_code, headers=headers))
 
     def delay_next(self, seconds: float) -> None:
         """Hold the answer to the next authenticated API request for ``seconds``.
@@ -189,14 +187,14 @@ class MockState:
         """The answer for a ``/<country>/<year>/`` URL the user has no Account for.
 
         docs/bookamat-api/basics.md, "Packages without access": a year bookamat
-        offers answers ``403`` "Inactive user.", any other year an HTML ``404``.
+        offers answers ``403`` "No active package.", any other year ``404`` "Not found.".
         Assumption: bookamat offers the years from 2015 to the newest Account's;
         the live checks don't show where the offered years end.
         """
         newest = max((account["year"] for account in self.accounts), default=_FIRST_YEAR)
         if _FIRST_YEAR <= year <= newest:
-            return JSONResponse({"detail": "Inactive user."}, status_code=403)
-        return HTMLResponse(_NOT_FOUND_PAGE, status_code=404)
+            return JSONResponse({"detail": "No active package."}, status_code=403)
+        return JSONResponse({"detail": "Not found."}, status_code=404)
 
 
 def _page(request: Request, results: list[dict[str, Any]]) -> Response:
@@ -288,10 +286,12 @@ def create_app() -> FastAPI:
         if request.url.path.startswith(API_PREFIX) and not _API_KEY_AUTH.fullmatch(
             request.headers.get("authorization", "")
         ):
-            # bookamat documents 401, but answers 403 for a missing or non-ApiKey
-            # header alike (docs/bookamat-api/basics.md).
+            # A missing and a non-ApiKey header alike (docs/bookamat-api/basics.md,
+            # "Rejected credentials").
             # A wrong key can't occur here: the mock accepts any credentials.
-            return JSONResponse({"detail": "Anmeldedaten fehlen."}, status_code=403)
+            return JSONResponse(
+                {"detail": "Authentication credentials were not provided."}, status_code=403
+            )
         return await call_next(request)
 
     # Replace FastAPI's 422 with bookamat's documented 400 and field-keyed body.
@@ -329,7 +329,7 @@ def create_app() -> FastAPI:
     # user.txt, "Accounts": /user/accounts/{id}/.
     @app.get(f"{API_PREFIX}/user/accounts/{{id}}/")
     async def get_account(id: int) -> Response:  # pyright: ignore[reportUnusedFunction]
-        return _detail(state.accounts, id)
+        return _detail(state.accounts, id, "Account")
 
     # user.txt, "Grundeinstellungen".
     @app.get(f"{API_PREFIX}/{{country}}/{{year}}/user/settings/")
@@ -349,12 +349,12 @@ def create_app() -> FastAPI:
         settings = state.settings.get(f"/{country}/{year}/")
         if settings is None:
             return state.no_package(year)
-        return _detail(settings, id)
+        return _detail(settings, id, "Setting")
 
     # Exemptions (user.txt), the predefined lists (configuration.txt) and the
     # preferences (one upstream page each): a list and a detail URL per path.
-    for path in CONFIGURATION_PATHS:
-        _add_configuration_list(app, state, path)
+    for path, model in CONFIGURATION_MODELS.items():
+        _add_configuration_list(app, state, path, model)
 
     # bookings.txt: the four lists by status, all with the same filters and ordering.
     for kind, status in (("", "1"), ("open/", "2"), ("deleted/", "3"), ("imported/", "4")):
@@ -375,12 +375,14 @@ def create_app() -> FastAPI:
         country: str, year: int, id: int
     ) -> Response:
         bookings = state.package("bookings", country, year)
-        return _detail(assignments(bookings, "tags", "booking"), id)
+        return _detail(assignments(bookings, "tags", "booking"), id, "BookingTag")
 
     # attachments_bookings.txt and attachments_inventories.txt: list, detail and
     # download. Registered before /bookings/{id}/ and /inventories/{id}/.
-    _add_attachments(app, state, "bookings", "booking", BOOKING_ATTACHMENTS)
-    _add_attachments(app, state, "inventories", "inventory", INVENTORY_ATTACHMENTS)
+    _add_attachments(app, state, "bookings", "booking", "BookingAttachment", BOOKING_ATTACHMENTS)
+    _add_attachments(
+        app, state, "inventories", "inventory", "InventoryAttachment", INVENTORY_ATTACHMENTS
+    )
 
     # bookings.txt, "Buchung Detail": a booking of any status.
     @app.get(f"{API_PREFIX}/{{country}}/{{year}}/bookings/{{id}}/")
@@ -388,7 +390,7 @@ def create_app() -> FastAPI:
         country: str, year: int, id: int
     ) -> Response:
         bookings = state.package("bookings", country, year)
-        return _detail(bookings, id)
+        return _detail(bookings, id, "Booking")
 
     # inventories.txt, "Liste der Anlagen".
     @app.get(f"{API_PREFIX}/{{country}}/{{year}}/inventories/")
@@ -415,20 +417,20 @@ def create_app() -> FastAPI:
         country: str, year: int, id: int
     ) -> Response:
         inventories = state.package("inventories", country, year)
-        return _detail(assignments(inventories, "tags", "inventory"), id)
+        return _detail(assignments(inventories, "tags", "inventory"), id, "InventoryTag")
 
     # inventories.txt, "Anlage Detail".
     @app.get(f"{API_PREFIX}/{{country}}/{{year}}/inventories/{{id}}/")
     async def get_inventory(  # pyright: ignore[reportUnusedFunction]
         country: str, year: int, id: int
     ) -> Response:
-        return _detail(state.package("inventories", country, year), id)
+        return _detail(state.package("inventories", country, year), id, "Inventory")
 
     return app
 
 
-def _add_configuration_list(app: FastAPI, state: MockState, path: str) -> None:
-    """Serve the list and detail URL of the configuration list at ``path``."""
+def _add_configuration_list(app: FastAPI, state: MockState, path: str, model: str) -> None:
+    """Serve the list and detail URL of ``model``'s configuration list at ``path``."""
 
     @app.get(f"{API_PREFIX}/{{country}}/{{year}}/{path}")
     async def list_configuration(  # pyright: ignore[reportUnusedFunction]
@@ -440,7 +442,7 @@ def _add_configuration_list(app: FastAPI, state: MockState, path: str) -> None:
     async def get_configuration(  # pyright: ignore[reportUnusedFunction]
         country: str, year: int, id: int
     ) -> Response:
-        return _detail(state.configuration_list(country, year, path), id)
+        return _detail(state.configuration_list(country, year, path), id, model)
 
 
 def _add_attachments(
@@ -448,11 +450,13 @@ def _add_attachments(
     state: MockState,
     section: Literal["bookings", "inventories"],
     owner: str,
+    model: str,
     selection: Selection,
 ) -> None:
     """Serve ``/<section>/attachments/``, made from what the section's items list.
 
-    Each attachment names its item's id as ``owner``.
+    Each attachment names its item's id as ``owner``; ``model`` is the attachments'
+    model name in the ``404`` of an unknown id.
     """
     path = f"{API_PREFIX}/{{country}}/{{year}}/{section}/attachments/"
 
@@ -469,13 +473,13 @@ def _add_attachments(
     async def get_attachment(  # pyright: ignore[reportUnusedFunction]
         country: str, year: int, id: int
     ) -> Response:
-        return _detail(of_package(country, year), id)
+        return _detail(of_package(country, year), id, model)
 
     @app.get(f"{path}{{id}}/download/")
     async def download_attachment(  # pyright: ignore[reportUnusedFunction]
         country: str, year: int, id: int
     ) -> Response:
-        return _detail([download(item) for item in of_package(country, year)], id)
+        return _detail([download(item) for item in of_package(country, year)], id, model)
 
 
 def _add_booking_list(app: FastAPI, state: MockState, kind: str, status: str) -> None:
@@ -498,15 +502,16 @@ def _selected_page(request: Request, items: list[dict[str, Any]], selection: Sel
     return _page(request, selected)
 
 
-def _detail(items: list[dict[str, Any]], id: int) -> Response:
-    """One item by id, or 404 for an unknown id.
+def _detail(items: list[dict[str, Any]], id: int, model: str) -> Response:
+    """One item by id, or for an unknown id a 404 naming the ``model``.
 
-    The 404 has no body: basics.txt, "Statuscodes", documents none.
+    docs/bookamat-api/basics.md, "Unknown ids". Verified for ``Tag`` only; every other
+    model name is an assumption.
     """
     for item in items:
         if item["id"] == id:
             return JSONResponse(item)
-    return Response(status_code=404)
+    return JSONResponse({"detail": f"No {model} matches the given query."}, status_code=404)
 
 
 def _not_mocked(request: Request) -> JSONResponse:
