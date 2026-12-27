@@ -23,7 +23,6 @@ import http.client
 import json
 import os
 import re
-import shutil
 import sys
 import time
 from datetime import UTC, datetime
@@ -31,7 +30,16 @@ from pathlib import Path
 from typing import Any
 from urllib.parse import parse_qsl, urlsplit
 
-from fetch_api_docs import DOCS, LATEST, compare, current_folder, folder_name, point_latest
+from fetch_api_docs import (
+    DOCS,
+    LATEST,
+    compare,
+    current_folder,
+    folder_name,
+    point_latest,
+    print_diff,
+    write_folder,
+)
 from probe_layout import FILES, file_path, page_of, split_page
 
 DEFAULT_BASE_URL = "https://www.bookamat.com/api/v1/"
@@ -334,30 +342,13 @@ def read_files(folder: Path | None) -> Files:
     }
 
 
-def write_folder(target: Path, name: str, files: Files) -> Path:
-    """Write ``files`` to a new folder ``name``; it appears only once complete."""
-    folder = target / name
-    if folder.exists():
-        raise FileExistsError(f"{folder} already exists")
-    partial = target / f".{name}.partial"
-    shutil.rmtree(partial, ignore_errors=True)
-    partial.mkdir(parents=True)
-    for file, content in files.items():
-        (partial / file).parent.mkdir(exist_ok=True)
-        (partial / file).write_bytes(content)
-    partial.rename(folder)
-    return folder
-
-
 def report(old: Files, new: Files) -> bool:
     """Print what changed from ``old`` to ``new``; return whether anything did.
 
     Each changed file gets a diff, so it shows whether reads, writes or HTTP changed.
     """
     diff = compare(old, new)
-    for label, group in zip(diff._fields, diff, strict=True):
-        if group:
-            print(f"{label}: {', '.join(group)}")
+    print_diff(diff)
     for file in diff.changed:
         lines = difflib.unified_diff(
             old[file].decode().splitlines(),

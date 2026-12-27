@@ -9,7 +9,8 @@ from pathlib import Path
 from typing import Any
 
 import pytest
-from probe_api import documented_paths, page_files, read_files, report, write_folder
+from fetch_api_docs import write_folder
+from probe_api import documented_paths, page_files, read_files, report
 
 from ._samples import PAGE
 

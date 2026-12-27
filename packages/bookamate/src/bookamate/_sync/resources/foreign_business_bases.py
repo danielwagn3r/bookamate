@@ -3,16 +3,16 @@
 
 from bookamate._sync._resource import ReadableResource
 from bookamate._sync._transport import Transport
-from bookamate._web import AccountPages
+from bookamate._web import AccountPaths
 from bookamate.models import ForeignBusinessBase
 
 
 class ForeignBusinessBases(ReadableResource[ForeignBusinessBase]):
     """The user's foreign business bases (Betriebsstätten); no web UI page is recorded."""
 
-    def __init__(self, transport: Transport, pages: AccountPages) -> None:
+    def __init__(self, transport: Transport, paths: AccountPaths) -> None:
         super().__init__(
             transport,
-            f"{pages.country}/{pages.year}/preferences/foreignbusinessbases/",
+            paths.api_path("preferences/foreignbusinessbases/"),
             ForeignBusinessBase,
         )

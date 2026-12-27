@@ -42,22 +42,29 @@ class Response(BaseModel):
     )
 
 
+def _inlined(source: type[Any], handler: GetCoreSchemaHandler) -> CoreSchema:
+    """``source``'s core schema without its ``ref``, so it is inlined at each field.
+
+    Works around a pydantic 2.14 bug: with json_schema_mode_override="serialization",
+    a model or enum a schema references twice raises a KeyError.
+    """
+    schema = handler(source)
+    schema.pop("ref", None)
+    return schema
+
+
 class Nested(Response):
     """A model that only occurs inside another response, e.g. a booking's amounts.
 
-    Inlined at each field instead of a shared $ref, for the same pydantic 2.14 bug as
-    ``Choice``: with json_schema_mode_override="serialization", a model a schema
-    references twice (a booking's bank, cost and purchase tax accounts) raises a
-    KeyError.
+    Inlined at each field instead of a shared $ref (``_inlined``), e.g. a booking's
+    bank, cost and purchase tax accounts.
     """
 
     @classmethod
     def __get_pydantic_core_schema__(
         cls, source: type[Any], handler: GetCoreSchemaHandler
     ) -> CoreSchema:
-        schema = handler(source)
-        schema.pop("ref", None)
-        return schema
+        return _inlined(source, handler)
 
 
 class Choice(StrEnum):
@@ -72,9 +79,6 @@ class Choice(StrEnum):
     def __get_pydantic_core_schema__(
         cls, source: type[Any], handler: GetCoreSchemaHandler
     ) -> CoreSchema:
-        # Inline at each field instead of a shared $ref: with
-        # json_schema_mode_override="serialization", pydantic 2.14 raises a KeyError
-        # for an enum a model references twice (Setting's two reporting periods).
-        schema = handler(source)
-        schema.pop("ref", None)
-        return schema
+        # Inline at each field instead of a shared $ref (``_inlined``), e.g. Setting's
+        # two reporting periods.
+        return _inlined(source, handler)

@@ -10,7 +10,7 @@ from bookamate._async._pagination import AsyncPage
 from bookamate._async._resource import ReadableResource
 from bookamate._async._transport import Transport
 from bookamate._query import query
-from bookamate._web import AccountPages, ItemPage, ListPage
+from bookamate._web import AccountPaths, ItemPage, ListPage
 from bookamate.models import (
     Booking,
     BookingFilters,
@@ -32,15 +32,15 @@ class Bookings(ReadableResource[Booking], ListPage, ItemPage):
     ``item_web_url(id)`` a booking's edit page (docs/bookamat-api/web-ui.md).
     """
 
-    def __init__(self, transport: Transport, pages: AccountPages) -> None:
+    def __init__(self, transport: Transport, paths: AccountPaths) -> None:
         super().__init__(
             transport,
-            f"{pages.country}/{pages.year}/bookings/",
+            paths.api_path("bookings/"),
             Booking,
             other_lists=("open/", "deleted/", "imported/"),
         )
-        ListPage.__init__(self, pages, "buchungen/alle-monate/")
-        ItemPage.__init__(self, pages, "buchung/{id}/editieren/")
+        ListPage.__init__(self, paths, "buchungen/alle-monate/")
+        ItemPage.__init__(self, paths, "buchung/{id}/editieren/")
 
     async def list(
         self,
@@ -129,8 +129,8 @@ class Bookings(ReadableResource[Booking], ListPage, ItemPage):
 class BookingTags(ReadableResource[BookingTag]):
     """The tags assigned to the Account's bookings (Buchungstags)."""
 
-    def __init__(self, transport: Transport, pages: AccountPages) -> None:
-        super().__init__(transport, f"{pages.country}/{pages.year}/bookings/tags/", BookingTag)
+    def __init__(self, transport: Transport, paths: AccountPaths) -> None:
+        super().__init__(transport, paths.api_path("bookings/tags/"), BookingTag)
 
     async def list(
         self,
@@ -155,7 +155,5 @@ class BookingTags(ReadableResource[BookingTag]):
             BookamatError: If bookamat answers with an error status (``api:<status>``),
                 or with an answer that doesn't fit the model (``client:invalid_response``).
         """
-        filters = {
-            name: value for name, value in (("booking", booking), ("tag", tag)) if value is not None
-        }
+        filters = {"booking": booking, "tag": tag}
         return await self._list(query(filters, ordering), limit=limit, page=page)

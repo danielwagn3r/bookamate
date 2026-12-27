@@ -3,14 +3,13 @@
 Inventories are never cached (ADR 0011): the mock's request log shows each read.
 """
 
-from typing import Any
-
 import pytest
 from bookamate_mock import MockServer
 from mcp import Client
-from mcp.types import CallToolResult
 
 from bookamate_mcp.server import mcp
+
+from ._results import structured
 
 
 def inventory_requests(mock: MockServer) -> list[tuple[str, dict[str, str]]]:
@@ -19,18 +18,6 @@ def inventory_requests(mock: MockServer) -> list[tuple[str, dict[str, str]]]:
         for request in mock.state.requests
         if "/inventories/" in request.path
     ]
-
-
-def structured(result: CallToolResult) -> dict[str, Any]:
-    assert not result.is_error, result.content
-    assert result.structured_content is not None
-    return result.structured_content
-
-
-@pytest.fixture
-def no_subdomain(monkeypatch: pytest.MonkeyPatch) -> None:
-    """No ``BOOKAMATE_SUBDOMAIN``, whatever the developer's environment sets."""
-    monkeypatch.delenv("BOOKAMATE_SUBDOMAIN", raising=False)
 
 
 @pytest.mark.anyio

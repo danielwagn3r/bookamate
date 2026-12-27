@@ -11,7 +11,7 @@ from bookamate._query import query
 from bookamate._sync._pagination import Page
 from bookamate._sync._resource import ReadableResource
 from bookamate._sync._transport import Transport
-from bookamate._web import AccountPages, ListPage
+from bookamate._web import AccountPaths, ListPage
 from bookamate.models import (
     BookingAttachment,
     BookingAttachmentDownload,
@@ -49,14 +49,14 @@ class BookingAttachments(_Attachments[BookingAttachment, BookingAttachmentDownlo
     (docs/bookamat-api/web-ui.md).
     """
 
-    def __init__(self, transport: Transport, pages: AccountPages) -> None:
+    def __init__(self, transport: Transport, paths: AccountPaths) -> None:
         super().__init__(
             transport,
-            f"{pages.country}/{pages.year}/bookings/attachments/",
+            paths.api_path("bookings/attachments/"),
             BookingAttachment,
             BookingAttachmentDownload,
         )
-        ListPage.__init__(self, pages, "buchungen/anhaenge/alle-monate/")
+        ListPage.__init__(self, paths, "buchungen/anhaenge/alle-monate/")
 
     def list(
         self,
@@ -79,8 +79,7 @@ class BookingAttachments(_Attachments[BookingAttachment, BookingAttachmentDownlo
             BookamatError: If bookamat answers with an error status (``api:<status>``),
                 or with an answer that doesn't fit the model (``client:invalid_response``).
         """
-        filters = {} if booking is None else {"booking": booking}
-        return self._list(query(filters, ordering), limit=limit, page=page)
+        return self._list(query({"booking": booking}, ordering), limit=limit, page=page)
 
 
 class InventoryAttachments(
@@ -92,14 +91,14 @@ class InventoryAttachments(
     (docs/bookamat-api/web-ui.md).
     """
 
-    def __init__(self, transport: Transport, pages: AccountPages) -> None:
+    def __init__(self, transport: Transport, paths: AccountPaths) -> None:
         super().__init__(
             transport,
-            f"{pages.country}/{pages.year}/inventories/attachments/",
+            paths.api_path("inventories/attachments/"),
             InventoryAttachment,
             InventoryAttachmentDownload,
         )
-        ListPage.__init__(self, pages, "anlagen/anhaenge/")
+        ListPage.__init__(self, paths, "anlagen/anhaenge/")
 
     def list(
         self,
@@ -122,5 +121,4 @@ class InventoryAttachments(
             BookamatError: If bookamat answers with an error status (``api:<status>``),
                 or with an answer that doesn't fit the model (``client:invalid_response``).
         """
-        filters = {} if inventory is None else {"inventory": inventory}
-        return self._list(query(filters, ordering), limit=limit, page=page)
+        return self._list(query({"inventory": inventory}, ordering), limit=limit, page=page)

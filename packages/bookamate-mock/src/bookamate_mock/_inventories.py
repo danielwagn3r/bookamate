@@ -8,7 +8,7 @@ unset strings.
 import copy
 from typing import Any
 
-from bookamate_mock._select import Selection, by_id
+from bookamate_mock._select import Selection, by_id, has_attachments, has_tag, title_contains
 
 # inventories.txt, "Liste der Anlagen": the two examples, moved from 2015 to 2026.
 # Upstream's create and update dates lack the "T" in two places; written as the
@@ -102,12 +102,12 @@ def initial_inventories() -> list[dict[str, Any]]:
 # without ``ordering``, newest purchase first.
 INVENTORIES = Selection(
     filters={
-        "title_contains": lambda item, value: value.lower() in item["title"].lower(),
+        "title_contains": title_contains,
         "date_purchase_from": lambda item, value: item["date_purchase"] >= value,
         "date_purchase_until": lambda item, value: item["date_purchase"] <= value,
         "costaccount": lambda item, value: item["costaccount"]["id"] == int(value),
-        "tag": lambda item, value: int(value) in {tag["tag"] for tag in item["tags"]},
-        "has_attachments": lambda item, value: bool(item["attachments"]) == (value == "true"),
+        "tag": has_tag,
+        "has_attachments": has_attachments,
     },
     ordering=("id", "title", "date_purchase", "date_commissioning", "date_disposal"),
     default=("-date_purchase",),

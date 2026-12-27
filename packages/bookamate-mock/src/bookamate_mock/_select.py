@@ -39,6 +39,21 @@ def by_id(field: str) -> Filter:
     return lambda item, value: item[field] == int(value)
 
 
+def title_contains(item: dict[str, Any], value: str) -> bool:
+    """``title_contains``: the title contains the value, ignoring case."""
+    return value.lower() in item["title"].lower()
+
+
+def has_tag(item: dict[str, Any], value: str) -> bool:
+    """``tag``: one of the item's tags is the one with this id."""
+    return int(value) in {tag["tag"] for tag in item["tags"]}
+
+
+def has_attachments(item: dict[str, Any], value: str) -> bool:
+    """``has_attachments``: whether the item has attachments, as ``true`` or ``false``."""
+    return bool(item["attachments"]) == (value == "true")
+
+
 def assignments(owners: list[dict[str, Any]], field: str, owner: str) -> list[dict[str, Any]]:
     """Every entry of each owner's ``field`` with the owner's id as ``owner``, by id.
 

@@ -26,8 +26,13 @@ def query_value(value: object) -> str:
 def query(
     filters: Mapping[str, object], ordering: Sequence[str] | None = None
 ) -> dict[str, str | int]:
-    """The query of a list: its filters, and ``ordering`` joined by commas (``id,date``)."""
-    params: dict[str, str | int] = {name: query_value(value) for name, value in filters.items()}
+    """The query of a list: its filters, and ``ordering`` joined by commas (``id,date``).
+
+    A filter that is ``None`` is left out: the caller didn't set it.
+    """
+    params: dict[str, str | int] = {
+        name: query_value(value) for name, value in filters.items() if value is not None
+    }
     if ordering:
         params["ordering"] = ",".join(ordering)
     return params

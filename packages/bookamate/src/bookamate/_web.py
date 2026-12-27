@@ -39,8 +39,8 @@ def normalize_country(country: str) -> str:
 
 
 @dataclass(frozen=True)
-class AccountPages:
-    """Where one Account's pages live in the web UI (docs/bookamat-api/web-ui.md)."""
+class AccountPaths:
+    """Where one Account's resources live: API paths, and pages in the web UI (web-ui.md)."""
 
     subdomain: str | None
     """The user's Subdomain, normalized; ``None`` if none is configured."""
@@ -49,7 +49,11 @@ class AccountPages:
     year: int
     """The Account's year."""
 
-    def url(self, page: str) -> str:
+    def api_path(self, path: str) -> str:
+        """The API path of ``path`` within the Account (e.g. ``"bookings/"``)."""
+        return f"{self.country}/{self.year}/{path}"
+
+    def web_url(self, page: str) -> str:
         """The address of ``page``, relative to the Account (e.g. ``"dashboard/"``).
 
         Raises:
@@ -63,8 +67,8 @@ class AccountPages:
 class ListPage:
     """The capability of a resource whose items have a list page in the web UI."""
 
-    def __init__(self, pages: AccountPages, path: str) -> None:
-        self._pages = pages
+    def __init__(self, paths: AccountPaths, path: str) -> None:
+        self._paths = paths
         self._web_path = path
 
     def web_url(self) -> str:
@@ -73,15 +77,15 @@ class ListPage:
         Raises:
             RuntimeError: If no Subdomain is configured.
         """
-        return self._pages.url(self._web_path)
+        return self._paths.web_url(self._web_path)
 
 
 class ItemPage:
     """The capability of a resource whose items each have a page in the web UI."""
 
-    def __init__(self, pages: AccountPages, path: str) -> None:
+    def __init__(self, paths: AccountPaths, path: str) -> None:
         """``path`` holds ``{id}`` where the item's id goes, e.g. ``"buchung/{id}/editieren/"``."""
-        self._item_pages = pages
+        self._item_paths = paths
         self._item_path = path
 
     def item_web_url(self, id: int) -> str:
@@ -90,4 +94,4 @@ class ItemPage:
         Raises:
             RuntimeError: If no Subdomain is configured.
         """
-        return self._item_pages.url(self._item_path.format(id=int(id)))
+        return self._item_paths.web_url(self._item_path.format(id=int(id)))

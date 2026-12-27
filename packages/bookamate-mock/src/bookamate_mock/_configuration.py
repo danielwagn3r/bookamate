@@ -1,4 +1,4 @@
-"""Configuration lists per package: exemptions, the predefined lists and the preferences.
+"""Configuration lists per package: settings, exemptions, the predefined lists and the preferences.
 
 Each answers the upstream page's example, with synthetic ids where the example has
 none per package, and the formats docs/bookamat-api/configuration.md records.
@@ -6,6 +6,20 @@ none per package, and the formats docs/bookamat-api/configuration.md records.
 
 import copy
 from typing import Any
+
+# user.txt, "Grundeinstellungen": the upstream example, one per package, with the
+# package's id as a synthetic id.
+_SETTING: dict[str, Any] = {
+    "group": "1",
+    "purchasetax": True,
+    "purchasetax_range": "1",
+    "accounting_method": "cash",
+    "ic_report_range": "1",
+    "tax_percent": "20.00",
+    "deductibility_tax_percent": "100.00",
+    "deductibility_amount_percent": "100.00",
+}
+
 
 # user.txt, "Freibeträge": the upstream example; its id is the package's.
 _EXEMPTION: dict[str, Any] = {
@@ -247,6 +261,7 @@ def _predefined_cost_accounts() -> list[dict[str, Any]]:
 
 
 CONFIGURATION_MODELS = {
+    "user/settings/": "Setting",
     "user/exemptions/": "Exemption",
     "configuration/costaccounts/": "PredefinedCostAccount",
     "configuration/purchasetaxaccounts/": "PredefinedPurchaseTaxAccount",
@@ -269,6 +284,7 @@ def initial_configuration(package_id: int) -> dict[str, list[dict[str, Any]]]:
     """
     return copy.deepcopy(
         {
+            "user/settings/": [{"id": package_id, **_SETTING}],
             "user/exemptions/": [{"id": package_id, **_EXEMPTION}],
             "configuration/costaccounts/": _predefined_cost_accounts(),
             "configuration/purchasetaxaccounts/": _PREDEFINED_PURCHASETAX_ACCOUNTS,

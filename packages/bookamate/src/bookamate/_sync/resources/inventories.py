@@ -11,7 +11,7 @@ from bookamate._query import query
 from bookamate._sync._pagination import Page
 from bookamate._sync._resource import ReadableResource
 from bookamate._sync._transport import Transport
-from bookamate._web import AccountPages, ItemPage, ListPage
+from bookamate._web import AccountPaths, ItemPage, ListPage
 from bookamate.models import (
     Inventory,
     InventoryFilters,
@@ -28,10 +28,10 @@ class Inventories(ReadableResource[Inventory], ListPage, ItemPage):
     ``item_web_url(id)`` an inventory's edit page (docs/bookamat-api/web-ui.md).
     """
 
-    def __init__(self, transport: Transport, pages: AccountPages) -> None:
-        super().__init__(transport, f"{pages.country}/{pages.year}/inventories/", Inventory)
-        ListPage.__init__(self, pages, "anlagen/aktuell/")
-        ItemPage.__init__(self, pages, "anlage/{id}/editieren/")
+    def __init__(self, transport: Transport, paths: AccountPaths) -> None:
+        super().__init__(transport, paths.api_path("inventories/"), Inventory)
+        ListPage.__init__(self, paths, "anlagen/aktuell/")
+        ItemPage.__init__(self, paths, "anlage/{id}/editieren/")
 
     def list(
         self,
@@ -60,8 +60,8 @@ class Inventories(ReadableResource[Inventory], ListPage, ItemPage):
 class InventoryTags(ReadableResource[InventoryTag]):
     """The tags assigned to the Account's inventories (Anlagentags)."""
 
-    def __init__(self, transport: Transport, pages: AccountPages) -> None:
-        super().__init__(transport, f"{pages.country}/{pages.year}/inventories/tags/", InventoryTag)
+    def __init__(self, transport: Transport, paths: AccountPaths) -> None:
+        super().__init__(transport, paths.api_path("inventories/tags/"), InventoryTag)
 
     def list(
         self,
@@ -86,9 +86,5 @@ class InventoryTags(ReadableResource[InventoryTag]):
             BookamatError: If bookamat answers with an error status (``api:<status>``),
                 or with an answer that doesn't fit the model (``client:invalid_response``).
         """
-        filters = {
-            name: value
-            for name, value in (("inventory", inventory), ("tag", tag))
-            if value is not None
-        }
+        filters = {"inventory": inventory, "tag": tag}
         return self._list(query(filters, ordering), limit=limit, page=page)
