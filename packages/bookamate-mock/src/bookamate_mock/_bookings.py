@@ -175,9 +175,11 @@ BOOKINGS = Selection(
         "date_until": lambda booking, value: (
             booking["date"] is not None and booking["date"] <= value
         ),
-        "costaccount": lambda booking, value: int(value) in _amounts(booking, "costaccount"),
-        "tag": has_tag,
         "has_attachments": has_attachments,
+    },
+    id_filters={
+        "costaccount": lambda booking, id: id in _amounts(booking, "costaccount"),
+        "tag": has_tag,
     },
     ordering=("id", "title", "date", "date_invoice", "date_delivery", "create_date", "update_date"),
     default=("date", "title", "document_number"),
@@ -185,7 +187,7 @@ BOOKINGS = Selection(
 
 # tags_bookings.txt, "Filter" and "Sortierung", its default ``id`` included.
 BOOKING_TAGS = Selection(
-    filters={"booking": by_id("booking"), "tag": by_id("tag")},
+    id_filters={"booking": by_id("booking"), "tag": by_id("tag")},
     ordering=("id", "booking", "tag", "name"),
     default=("id",),
 )
