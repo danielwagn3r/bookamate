@@ -1,6 +1,6 @@
 """Record how the live bookamat API answers read-only requests, under ``docs/bookamat-api/live/``.
 
-Every path the upstream mirror documents (``upstream/latest/*.txt``) is requested with
+Every path the upstream mirror documents (``upstream/latest/endpoints.json``) is requested with
 OPTIONS, HEAD and GET, one request at a time. Each answer is reduced before anything is
 kept: status, the headers worth documenting, OPTIONS bodies and error bodies verbatim,
 and of a successful GET only its shape (keys, JSON types, string formats), never a
@@ -11,6 +11,7 @@ A run that finds changes writes them to a new folder named after the run time (U
 purpose (``reads.json``, ``writes.json``, ``http.json``; see ``probe_layout.py``), and
 points ``live/latest`` at it. A run without changes writes nothing. Nothing is written unless
 every request is answered, and nothing at all for a base URL other than bookamat's.
+Each run also reports the paths whose documented methods differ from the ``Allow`` header.
 
 It calls the real account (about 130 requests): only the maintainer runs it, by hand,
 with ``uv run --env-file .env``. ``--dry-run`` still sends every request; it only
@@ -18,7 +19,6 @@ writes nothing.
 """
 
 import argparse
-import difflib
 import http.client
 import json
 import os
@@ -32,12 +32,16 @@ from urllib.parse import parse_qsl, urlsplit
 
 from fetch_api_docs import (
     DOCS,
+    ENDPOINTS,
     LATEST,
+    Endpoints,
     compare,
     current_folder,
     folder_name,
     point_latest,
     print_diff,
+    print_file_diff,
+    read_endpoints,
     write_folder,
 )
 from probe_layout import FILES, file_path, page_of, split_page
@@ -53,8 +57,6 @@ LIST_LIMIT = 100  # upstream's maximum page size: more items, a fuller shape
 # Pages that only quote other pages' paths as examples.
 SKIP_PAGES = {"basics", "general", "changelog"}
 UNPREFIXED = "/user/accounts/"  # user.txt, "Accounts": no <country>/<year>/ prefix
-# A path line of a page; segments may carry digits (reports.txt: /reports/u1/, /reports/e1a/).
-PATH_LINE = re.compile(r"^\s+(/[a-z0-9_{}/]+/(?:, /[a-z0-9_{}/]+/)*)\s*$", re.MULTILINE)
 HEADERS = {
     "allow",
     "cache-control",
@@ -79,19 +81,47 @@ class RateLimited(Exception):
     """bookamat answered ``429``; the probe stops rather than wait."""
 
 
-def documented_paths(upstream: Path) -> dict[str, list[str]]:
-    """Return the paths each upstream page documents, by page, in the page's order."""
-    pages: dict[str, list[str]] = {}
-    seen: set[str] = set()
-    for file in sorted(upstream.glob("*.txt")):
-        if file.stem in SKIP_PAGES:
+def documented_methods(endpoints: Endpoints) -> dict[str, dict[str, set[str]]]:
+    """Return each documented path with its methods, by the first page that documents it.
+
+    A path's methods are those of all pages together. ``SKIP_PAGES`` are left out.
+    """
+    pages: dict[str, dict[str, set[str]]] = {}
+    methods: dict[str, set[str]] = {}
+    for page, found in endpoints.items():
+        if page in SKIP_PAGES:
             continue
-        for line in PATH_LINE.findall(file.read_text(encoding="utf-8")):
-            for path in line.split(", "):
-                if path not in seen:
-                    seen.add(path)
-                    pages.setdefault(file.stem, []).append(path)
+        for method, path in found:
+            if path not in methods:
+                methods[path] = pages.setdefault(page, {})[path] = set()
+            methods[path].add(method)
     return pages
+
+
+def documented_paths(endpoints: Endpoints) -> dict[str, list[str]]:
+    """Return the paths to probe, by page, in the page's order."""
+    return {page: list(paths) for page, paths in documented_methods(endpoints).items()}
+
+
+def method_differences(endpoints: Endpoints, files: Files) -> list[str]:
+    """Name each probed path whose documented methods differ from its ``Allow`` header.
+
+    ``OPTIONS`` and ``HEAD`` aside, which upstream doesn't document per path.
+    """
+    differences: list[str] = []
+    for page, paths in documented_methods(endpoints).items():
+        answers = json.loads(files.get(file_path(page, "http"), b"{}"))
+        for path, documented in paths.items():
+            allow = answers.get(path, {}).get("OPTIONS", {}).get("headers", {}).get("allow")
+            if allow is None:  # skipped, not probed, or no such header
+                continue
+            allowed = set(allow.split(", ")) - {"OPTIONS", "HEAD"}
+            if allowed != documented:
+                differences.append(
+                    f"{path}: documented {', '.join(sorted(documented))},"
+                    f" Allow {', '.join(sorted(allowed))}"
+                )
+    return differences
 
 
 def list_path(path: str) -> str:
@@ -350,15 +380,7 @@ def report(old: Files, new: Files) -> bool:
     diff = compare(old, new)
     print_diff(diff)
     for file in diff.changed:
-        lines = difflib.unified_diff(
-            old[file].decode().splitlines(),
-            new[file].decode().splitlines(),
-            f"latest/{file}",
-            f"new/{file}",
-            lineterm="",
-            n=2,
-        )
-        print("\n".join(lines))
+        print_file_diff(file, old[file], new[file])
     return any(diff)
 
 
@@ -393,9 +415,18 @@ def main() -> int:
     base_url = os.environ.get(ENV_BASE_URL) or DEFAULT_BASE_URL
     dry_run = args.dry_run or bool(args.page) or base_url != DEFAULT_BASE_URL
 
-    pages = documented_paths(UPSTREAM)
+    try:
+        endpoints = read_endpoints(UPSTREAM)
+    except FileNotFoundError:
+        print(
+            f"No {ENDPOINTS} in {UPSTREAM}: no mirror, or an older one;"
+            " refresh it with fetch_api_docs.py first",
+            file=sys.stderr,
+        )
+        return 1
+    pages = documented_paths(endpoints)
     if not pages:
-        print(f"No paths found in {UPSTREAM}; fetch the upstream docs first", file=sys.stderr)
+        print(f"No paths in {UPSTREAM / ENDPOINTS}; check the last refresh", file=sys.stderr)
         return 1
     if args.page:
         unknown = set(args.page) - pages.keys()
@@ -415,6 +446,8 @@ def main() -> int:
         )
         return 1
     print(f"{probe.count} requests")
+    for difference in method_differences(endpoints, new):
+        print(f"methods differ: {difference}")
 
     base = current_folder(TARGET)
     old = read_files(base)

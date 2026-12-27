@@ -5,12 +5,21 @@ Nothing here sends a request: only the maintainer runs a probe (AGENTS.md).
 
 import copy
 import json
+import sys
 from pathlib import Path
 from typing import Any
 
+import probe_api
 import pytest
-from fetch_api_docs import write_folder
-from probe_api import documented_paths, page_files, read_files, report
+from fetch_api_docs import Endpoints, write_folder
+from probe_api import (
+    documented_paths,
+    main,
+    method_differences,
+    page_files,
+    read_files,
+    report,
+)
 
 from ._samples import PAGE
 
@@ -58,18 +67,83 @@ def test_no_change_is_reported_as_none() -> None:
     assert report(page_files(probe(PAGE)), page_files(probe(PAGE))) is False
 
 
-def test_documented_paths_keep_digits(tmp_path: Path) -> None:
-    # reports.txt, as upstream writes its paths: two of them carry a digit.
-    (tmp_path / "reports.txt").write_text(
-        "Reports\n\n   /reports/uva/\n\n   /reports/u1/\n\n   /reports/zm/\n\n"
-        "   /reports/e1a/\n\n   /reports/u1/, /reports/u1/{id}/\n",
-        encoding="utf-8",
+def test_documented_paths_come_once_each_under_their_first_page() -> None:
+    endpoints: Endpoints = {
+        "basics": [("GET", "/bookings/")],  # quotes other pages' paths
+        "reports": [("GET", "/reports/u1/"), ("GET", "/reports/e1a/")],
+        "tags": [
+            ("GET", "/preferences/tags/"),
+            ("POST", "/preferences/tags/"),
+            ("GET", "/reports/u1/"),
+        ],
+    }
+
+    assert documented_paths(endpoints) == {
+        "reports": ["/reports/u1/", "/reports/e1a/"],
+        "tags": ["/preferences/tags/"],
+    }
+
+
+def answers(allow: str) -> dict[str, Any]:
+    return {"OPTIONS": {"status": 200, "headers": {"allow": allow}}}
+
+
+def test_a_badge_that_disagrees_with_allow_is_reported() -> None:
+    endpoints: Endpoints = {
+        "cost_centres": [
+            ("GET", "/preferences/costcentres/"),
+            ("GET", "/preferences/costcentres/"),  # "Kostenstelle hinzufügen"
+            ("GET", "/preferences/costcentres/{id}/"),
+            ("PATCH", "/preferences/costcentres/{id}/"),
+        ]
+    }
+    files = page_files(
+        {
+            "cost_centres": {
+                "/preferences/costcentres/": answers("GET, POST, HEAD, OPTIONS"),
+                "/preferences/costcentres/{id}/": answers("GET, PATCH, HEAD, OPTIONS"),
+            }
+        }
     )
 
-    assert documented_paths(tmp_path)["reports"] == [
-        "/reports/uva/",
-        "/reports/u1/",
-        "/reports/zm/",
-        "/reports/e1a/",
-        "/reports/u1/{id}/",
+    assert method_differences(endpoints, files) == [
+        "/preferences/costcentres/: documented GET, Allow GET, POST"
     ]
+
+
+def test_a_path_without_an_allow_header_is_not_compared() -> None:
+    endpoints: Endpoints = {
+        "tags": [("DELETE", path) for path in PAGE],
+        "user": [("GET", "/user/accounts/")],
+    }
+
+    differences = method_differences(endpoints, page_files(probe(PAGE)))
+
+    # Skipped paths, and one whose recorded headers have no Allow.
+    assert differences == ["/preferences/tags/: documented DELETE, Allow GET, POST"]
+
+
+@pytest.mark.parametrize("endpoints", [None, "{}"], ids=["no file", "empty file"])
+def test_a_mirror_without_endpoints_stops_the_probe_before_any_request(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+    endpoints: str | None,
+) -> None:
+    def no_request(*_: object) -> None:
+        pytest.fail("the probe sent a request")
+
+    (tmp_path / "tags.txt").write_text("Tags\n\n   /preferences/tags/\n")
+    if endpoints is not None:
+        (tmp_path / "endpoints.json").write_text(endpoints)
+    monkeypatch.setattr(probe_api, "UPSTREAM", tmp_path)
+    monkeypatch.setattr(probe_api, "TARGET", tmp_path / "live")
+    monkeypatch.setattr(probe_api.Probe, "request", no_request)
+    monkeypatch.setenv("BOOKAMATE_USERNAME", "dev")
+    monkeypatch.setenv("BOOKAMATE_API_KEY", "dummy")
+    monkeypatch.setenv("BOOKAMATE_BASE_URL", "http://127.0.0.1:9/api/v1/")
+    monkeypatch.setattr(sys, "argv", ["probe_api.py", "--dry-run"])
+
+    assert main() == 1
+
+    assert "endpoints.json" in capsys.readouterr().err

@@ -1,7 +1,9 @@
 """Mirror bookamat's upstream docs into dated folders under ``docs/bookamat-api/upstream/``.
 
 Every page linked from the index is saved verbatim as ``<page>.txt``, from the plain-text
-source Sphinx serves beside it. A fetch that finds changes writes them to a new folder
+source Sphinx serves beside it. That text drops the HTML's method badges, so the methods
+and paths they give are saved too, by page, as ``endpoints.json``; it counts as a page
+below. A fetch that finds changes writes them to a new folder
 named after the fetch time (UTC, ``YYYY-MM-DDTHHMMSSZ``), points ``upstream/latest`` at
 it and adds an entry to ``docs/bookamat-api/upstream-changes.md``. A fetch without
 changes writes nothing, and an existing folder is never written to again. Nothing is
@@ -13,6 +15,7 @@ Agents run it with ``--dry-run`` only; a real refresh needs the maintainer's con
 import argparse
 import difflib
 import http.client
+import json
 import os
 import re
 import shutil
@@ -20,6 +23,7 @@ import sys
 import urllib.request
 from collections.abc import Mapping
 from datetime import UTC, datetime
+from html.parser import HTMLParser
 from pathlib import Path
 from typing import NamedTuple
 
@@ -31,6 +35,10 @@ IMPACT = DOCS / "impact.md"
 LATEST = "latest"
 FOLDER_FORMAT = "%Y-%m-%dT%H%M%SZ"  # sorts by time; no colons, for Windows
 SKIP = {"genindex", "search", "index"}  # Sphinx's own pages, and the index itself
+ENDPOINTS = "endpoints.json"
+# A line of paths in a page's text; segments may carry digits (reports.txt: /reports/u1/).
+PATH_LINE = re.compile(r"^\s+/[a-z0-9_{}/]+/(?:, /[a-z0-9_{}/]+/)*\s*$", re.MULTILINE)
+BADGE = re.compile(r"\bmethod-([a-z]+(?:-[a-z]+)*)")  # "method-get", "method-patch-put"
 CHANGELOG = "changelog"
 CHANGELOG_DATE = re.compile(r"^(\d{4}-\d{2}-\d{2})$", re.MULTILINE)
 USER_AGENT = (
@@ -39,6 +47,15 @@ USER_AGENT = (
 )
 
 type Pages = dict[str, bytes]
+"""A version's pages by name (``bookings``), and its endpoints as ``endpoints.json``."""
+type Endpoint = tuple[str, str]
+"""A documented method and path, e.g. ``("POST", "/bookings/{id}/restore/")``."""
+type Endpoints = dict[str, list[Endpoint]]
+"""The endpoints of each page that has any, as ``endpoints.json`` lists them."""
+
+
+class MissingBadges(Exception):
+    """A page documents paths, but its HTML has no method badge for them."""
 
 
 def fetch(url: str) -> bytes:
@@ -54,6 +71,86 @@ def page_names(index_html: str) -> list[str]:
     return sorted(names - SKIP)
 
 
+class _Badges(HTMLParser):
+    """Collects each method badge: its methods and the text in it."""
+
+    def __init__(self) -> None:
+        super().__init__()
+        self.badges: list[tuple[list[str], str]] = []
+        self._depth = 0  # open <div>s from the badge's own on; 0 outside a badge
+
+    def handle_starttag(self, tag: str, attrs: list[tuple[str, str | None]]) -> None:
+        if tag != "div":
+            return
+        if self._depth:
+            self._depth += 1
+        elif badge := BADGE.search(dict(attrs).get("class") or ""):
+            self._depth = 1
+            self.badges.append((badge[1].upper().split("-"), ""))
+
+    def handle_endtag(self, tag: str) -> None:
+        if tag == "div" and self._depth:
+            self._depth -= 1
+
+    def handle_data(self, data: str) -> None:
+        if self._depth:
+            methods, text = self.badges[-1]
+            self.badges[-1] = (methods, text + data)
+
+
+def page_endpoints(html: str) -> list[Endpoint]:
+    """Return the endpoints a page's method badges give, in the page's order.
+
+    Leaves out badges on a full URL: those are examples (``basics.html``).
+    """
+    parser = _Badges()
+    parser.feed(html)
+    parser.close()
+    return [
+        (method, path)
+        for methods, text in parser.badges
+        for path in text.strip().split(", ")
+        if path.startswith("/")
+        for method in methods
+    ]
+
+
+def endpoints_file(texts: Pages, htmls: dict[str, str]) -> bytes:
+    """Return ``endpoints.json``: each page's endpoints, one per line so a diff names them.
+
+    Raises:
+        MissingBadges: If a page's text has path lines but its HTML gives no endpoint:
+            the theme changed, and the file would lose the page unnoticed.
+    """
+    endpoints = {page: page_endpoints(html) for page, html in sorted(htmls.items())}
+    missing = [
+        page
+        for page, text in texts.items()
+        if PATH_LINE.search(text.decode()) and not endpoints[page]
+    ]
+    if missing:
+        raise MissingBadges(f"no method badges on {', '.join(missing)}, which document paths")
+    pages = [
+        f"  {json.dumps(page)}: [\n"
+        + ",\n".join(f"    {json.dumps(endpoint)}" for endpoint in found)
+        + "\n  ]"
+        for page, found in endpoints.items()
+        if found
+    ]
+    return ("{\n" + ",\n".join(pages) + "\n}\n").encode()
+
+
+def read_endpoints(folder: Path) -> Endpoints:
+    """Read a version's ``endpoints.json``; ``FileNotFoundError`` if it is older than that."""
+    pages: dict[str, list[list[str]]] = json.loads((folder / ENDPOINTS).read_text(encoding="utf-8"))
+    return {page: [(method, path) for method, path in found] for page, found in pages.items()}
+
+
+def file_name(page: str) -> str:
+    """The file of a page in a version's folder."""
+    return page if page == ENDPOINTS else f"{page}.txt"
+
+
 def folder_name(moment: datetime) -> str:
     """Name a version's folder after ``moment``, in UTC."""
     return moment.astimezone(UTC).strftime(FOLDER_FORMAT)
@@ -63,7 +160,10 @@ def read_pages(folder: Path | None) -> Pages:
     """Read a version's pages by name; none if there is no folder."""
     if folder is None:
         return {}
-    return {path.stem: path.read_bytes() for path in folder.glob("*.txt")}
+    pages = {path.stem: path.read_bytes() for path in folder.glob("*.txt")}
+    if (folder / ENDPOINTS).exists():  # not in versions from before #115
+        pages[ENDPOINTS] = (folder / ENDPOINTS).read_bytes()
+    return pages
 
 
 def current_folder(target: Path) -> Path | None:
@@ -128,6 +228,19 @@ def print_diff(diff: PageDiff) -> None:
     for label, group in zip(diff._fields, diff, strict=True):
         if group:
             print(f"{label}: {', '.join(group)}")
+
+
+def print_file_diff(file: str, old: bytes, new: bytes) -> None:
+    """Print the unified diff of ``file`` between two versions."""
+    lines = difflib.unified_diff(
+        old.decode().splitlines(),
+        new.decode().splitlines(),
+        f"{LATEST}/{file}",
+        f"new/{file}",
+        lineterm="",
+        n=2,
+    )
+    print("\n".join(lines))
 
 
 def changelog_entries(pages: Pages) -> list[tuple[str, str]]:
@@ -254,8 +367,13 @@ def main() -> int:
             print(f"No pages linked from {base_url}", file=sys.stderr)
             return 1
         new = {name: fetch(f"{base_url}_sources/{name}.rst.txt") for name in names}
+        htmls = {name: fetch(f"{base_url}{name}.html").decode() for name in names}
+        new[ENDPOINTS] = endpoints_file(new, htmls)
     except (OSError, http.client.HTTPException, UnicodeDecodeError) as error:
         print(f"Download failed, mirror unchanged: {error}", file=sys.stderr)
+        return 1
+    except MissingBadges as error:
+        print(f"Mirror unchanged: {error}; did the docs' theme change?", file=sys.stderr)
         return 1
 
     base = current_folder(TARGET)
@@ -266,8 +384,10 @@ def main() -> int:
     diff = compare(old, new)
 
     compared = "nothing" if base is None else "the flat mirror" if base == TARGET else base.name
-    print(f"{len(new)} pages downloaded, compared with {compared}")
+    print(f"{len(names)} pages downloaded, compared with {compared}")
     print_diff(diff)
+    if ENDPOINTS in diff.added + diff.changed:
+        print_file_diff(ENDPOINTS, old.get(ENDPOINTS, b""), new[ENDPOINTS])
     if CHANGELOG in new:
         print(f"changelog: {newest_changelog_date(new) or 'no dates found'}")
 
@@ -277,7 +397,7 @@ def main() -> int:
         print("dry run, nothing written")
     else:
         TARGET.mkdir(parents=True, exist_ok=True)
-        files = {f"{page}.txt": content for page, content in new.items()}
+        files = {file_name(page): content for page, content in new.items()}
         folder = write_folder(TARGET, folder_name(datetime.now(UTC)), files)
         point_latest(TARGET, folder.name)
         print(f"wrote {folder.name}, {LATEST} points at it")

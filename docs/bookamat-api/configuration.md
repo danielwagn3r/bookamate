@@ -61,7 +61,7 @@ Since 2026-12-21 upstream gives each list's order without `ordering`. The client
 
 - **Upstream:** the HTML shows each path's method as a badge (`<div class="method-get …">`), which the mirrored text source drops. On `cost_centres.html`, "Kostenstelle hinzufügen", and `foreign_business_bases.html`, "Betriebsstätte hinzufügen", the badge says `GET`; the prose says `POST` on the list URL.
 - **Live:** `OPTIONS` on both list URLs allows `GET, POST, HEAD, OPTIONS`, as the prose says. Same probe as above.
-- **Reported upstream:** #32, section 6. #115 takes the methods from the badges and compares them with the probe.
+- **Reported upstream:** #32, section 6. `probe_api.py` reports such differences on each run (#115).
 
 ## `vatin` length of foreign business bases
 
