@@ -36,7 +36,7 @@ Notes on the upstream page `upstream/latest/basics.txt` (authentication, status 
 - **Reading:** a year bookamat offers but the user has no active package for is `403` "No active package."; a year it doesn't offer reaches no view (the `404` has no `Allow` header), so Django REST Framework's generic "Not found." answers. Where the offered years end is unknown.
 - **Before 2026-12-21:** `403` "Inactive user." for 2019, and bookamat's HTML page "Seite nicht gefunden" (`404`, `text/html; charset=utf-8`) for 1980 and for 2028. Verified 2026-12-03, run by the maintainer via VS Code REST Client. 2028 hasn't been requested since; it probably still answers like 1980.
 - **In the client:** `api:403` and `api:404`, each with bookamat's message. `list_user_settings` never asks for such a package: it checks the Accounts first.
-- **In `bookamate-mock`:** a package without an Account answers `403` "No active package." for the years 2015 to the newest Account's, and `404` "Not found." for any other. The upper bound is an assumption. An unknown URL answers `501` instead, so a test notices what isn't mocked.
+- **In `bookamate-mock`:** a package without an Account answers `403` "No active package." for the years 2015 to the newest Account's, and `404` "Not found." for any other. Both bounds are assumptions, since upstream no longer names 2015. An unknown URL answers `501` instead, so a test notices what isn't mocked.
 - **Reported upstream:** #32, section 2.
 - **Upstream since 2026-12-21:** "Statuscodes" documents `403` for a missing active year package. The changelog says a missing package now answers "No active package." (`403` unchanged), and an invalid year or unknown URL a `404` "mit einer Fehlermeldung im Format JSON (bisher HTML)". Neither page gives the JSON body. "Authentifizierung" no longer says "ab 2015".
 
@@ -123,7 +123,7 @@ Notes on the upstream page `upstream/latest/basics.txt` (authentication, status 
 - **Verified:** 2026-12-04, run by the maintainer via VS Code REST Client, `OPTIONS` on all three URLs with valid credentials. The bookings fields it lists are in [`bookings.md`](bookings.md#write-schema-from-options).
 - **Reading:** a resource's `OPTIONS` answer is the most precise source for its write fields; request it before building a resource's write operations, and record what it shows in the resource's notes.
 - **In the client and `bookamate-mcp`:** nothing sends `OPTIONS`.
-- **In `bookamate-mock`:** no `OPTIONS` routes; it answers `405`.
+- **In `bookamate-mock`:** no `OPTIONS` routes; it answers `501`, as for everything it doesn't mock.
 
 ### Content-Type without charset
 
