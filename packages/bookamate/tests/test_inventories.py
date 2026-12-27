@@ -24,9 +24,10 @@ async def test_list_returns_the_inventories_typed_with_their_depreciation(
 ) -> None:
     page = await call(client.account("at", 2026).inventories.list())
 
-    laptop = page.results[0]
-    # inventories.txt, "Liste der Anlagen": the first example, moved to 2026.
-    assert [inventory.id for inventory in page.results] == [7896, 7897]
+    # inventories.txt, "Sortierung": without `ordering`, newest purchase first.
+    assert [inventory.id for inventory in page.results] == [7897, 7896]
+    # "Liste der Anlagen": the first example, moved to 2026.
+    laptop = page.results[1]
     assert (laptop.title, laptop.date_purchase, laptop.date_disposal) == (
         "Laptop",
         date(2026, 1, 14),
@@ -107,7 +108,7 @@ async def test_inventory_tags_get_returns_one_assignment(client: AsyncClient | C
 @pytest.mark.parametrize(
     ("resource", "path", "ids"),
     [
-        ("inventories", "inventories/", [7896, 7897]),
+        ("inventories", "inventories/", [7897, 7896]),
         ("inventory_tags", "inventories/tags/", [8915, 8916]),
         ("inventory_attachments", "inventories/attachments/", [8914, 8916]),
         ("booking_attachments", "bookings/attachments/", [8904, 8905]),

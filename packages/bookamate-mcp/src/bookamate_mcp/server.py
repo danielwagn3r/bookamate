@@ -454,7 +454,7 @@ async def list_bookings(
         BookingKind,
         Field(
             description='The list: "booked" (default), "open" (no `date` yet), "deleted"'
-            ' or "imported" (not yet edited).'
+            ' or "imported" (can\'t be changed, only booked by adding a new booking).'
         ),
     ] = "booked",
     filters: Annotated[
@@ -465,8 +465,8 @@ async def list_bookings(
         list[BookingOrdering] | None,
         Field(
             description="Fields to sort by, ascending, the first first. Without it, bookamat"
-            ' sorts by `date` with no defined order among equal dates: pass e.g. ["date",'
-            ' "id"] when paging.'
+            " sorts by `date`, then `title`, then `document_number`. Only booked bookings"
+            ' have a number, so others can tie: pass e.g. ["date", "id"] when paging.'
         ),
     ] = None,
     limit: Annotated[int, Field(ge=1, le=100, description="Bookings per page, 1 to 100.")] = 25,
@@ -481,10 +481,10 @@ async def list_bookings(
     bookamat, never cached.
 
     Codes in the result: `status` "1" booked (gebucht), "2" open (offen, no `date`
-    yet), "3" deleted (gelöscht), "4" imported (importiert, not yet edited); per
-    amount `group` "1" income (Einnahme), "2" expense (Ausgabe). Amounts are decimal
-    strings in euros, gross unless named otherwise, negative for credit notes; `""`
-    marks a text field that isn't set.
+    yet), "3" deleted (gelöscht), "4" imported (importiert; can't be changed, only
+    booked by adding a new booking); per amount `group` "1" income (Einnahme), "2"
+    expense (Ausgabe). Amounts are decimal strings in euros, gross unless named
+    otherwise, negative for credit notes; `""` marks a text field that isn't set.
     """
 
     async def build(client: AsyncClient) -> dict[str, Any]:
@@ -517,10 +517,10 @@ async def get_booking(
     `context` names the package used. Always read fresh from bookamat, never cached.
 
     Codes in the result: `status` "1" booked (gebucht), "2" open (offen, no `date`
-    yet), "3" deleted (gelöscht), "4" imported (importiert, not yet edited); per
-    amount `group` "1" income (Einnahme), "2" expense (Ausgabe). Amounts are decimal
-    strings in euros, gross unless named otherwise, negative for credit notes; `""`
-    marks a text field that isn't set.
+    yet), "3" deleted (gelöscht), "4" imported (importiert; can't be changed, only
+    booked by adding a new booking); per amount `group` "1" income (Einnahme), "2"
+    expense (Ausgabe). Amounts are decimal strings in euros, gross unless named
+    otherwise, negative for credit notes; `""` marks a text field that isn't set.
     """
 
     async def build(client: AsyncClient) -> dict[str, Any]:
@@ -541,8 +541,9 @@ async def list_inventories(
     ordering: Annotated[
         list[InventoryOrdering] | None,
         Field(
-            description="Fields to sort by, ascending, the first first. bookamat documents no"
-            ' order without it: pass e.g. ["id"] when paging.'
+            description="Fields to sort by, ascending, the first first. Without it, bookamat"
+            " sorts by `date_purchase`, newest first. Inventories can share that date: pass"
+            ' e.g. ["date_purchase", "id"] (oldest first) for a fixed order when paging.'
         ),
     ] = None,
     limit: Annotated[int, Field(ge=1, le=100, description="Inventories per page, 1 to 100.")] = 25,
@@ -655,8 +656,7 @@ async def list_attachments(
         list[Literal["id", "owner", "name", "size"]] | None,
         Field(
             description="Fields to sort by, ascending, the first first; `owner` is the booking's"
-            ' or inventory\'s id. bookamat documents no order without it: pass e.g. ["id"]'
-            " when paging."
+            " or inventory's id. Without it, bookamat sorts by `id`."
         ),
     ] = None,
     limit: Annotated[int, Field(ge=1, le=100, description="Attachments per page, 1 to 100.")] = 25,
