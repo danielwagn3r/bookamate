@@ -4,7 +4,7 @@ on:
   pull_request:
   push:
     branches: [main]
-  # release.yml runs the same checks on the tagged commit before anything is uploaded.
+  # release.yml runs the tests and hooks on the tagged commit before anything is uploaded.
   workflow_call:
 
 permissions:
@@ -15,10 +15,10 @@ concurrency:
   cancel-in-progress: true
 
 # The job names, including the matrix's Python versions, are required status
-# checks on the "Protect main" ruleset. Renaming a job or changing the matrix
-# means updating the ruleset in the same change (repo settings, or
-# `gh api repos/{owner}/{repo}/rulesets`); otherwise every PR waits for a check
-# that never runs.
+# checks on the "Protect main" ruleset, except `lowest dependencies`. Renaming a
+# required job or changing the matrix means updating the ruleset in the same change
+# (repo settings, or `gh api repos/{owner}/{repo}/rulesets`); otherwise every PR
+# waits for a check that never runs.
 jobs:
   test:
     name: test (Python ${{ matrix.python }})
@@ -39,6 +39,37 @@ jobs:
       - run: uv sync --all-packages --locked
       # Against bookamate-mock only; CI has no bookamat credentials (ADR 0002).
       - run: uv run pytest
+
+  # The lowest versions the packages' own requirements allow, instead of uv.lock's.
+  lowest:
+    name: lowest dependencies
+    # Not for release.yml's tag push: the tagged commit was tested on main, and what isn't
+    # a direct dependency resolves to today's versions, which shouldn't stop a release.
+    if: ${{ !startsWith(github.ref, 'refs/tags/') }}
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951  # v10.4.2
+        with:
+          python-version: "3.14"  # the lowest requires-python
+          enable-cache: true
+      - name: All packages together
+        run: |
+          uv sync --all-packages --resolution lowest-direct
+          uv run --no-sync pytest packages
+      # Together, mcp raises versions such as pydantic's and hides bookamate's own bounds.
+      # pytest's bound is the one in the root pyproject.toml's dev group.
+      - name: bookamate on its own
+        run: |
+          uv venv "$VIRTUAL_ENV"
+          uv pip install --resolution lowest-direct --requirements packages/bookamate/pyproject.toml \
+            --editable packages/bookamate --editable packages/bookamate-mock 'pytest>=8.3.4'
+          uv pip list
+          "$VIRTUAL_ENV/bin/pytest" packages/bookamate
+        env:
+          VIRTUAL_ENV: ${{ runner.temp }}/lowest-bookamate
 
   lint:
     name: lint
