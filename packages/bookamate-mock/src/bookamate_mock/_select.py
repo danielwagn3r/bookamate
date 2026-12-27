@@ -3,8 +3,13 @@
 Also ``assignments()``: the lists made from what other items list, e.g. tag
 assignments from the bookings' ``tags``.
 
-Filters the mock doesn't apply answer ``501``, so a test can't rest on a filter that
-is silently ignored.
+basics.txt, "Filter, Sortierung": filters combine, and ``ordering`` takes several fields
+separated by commas. What each list takes is on its own page, under "Filter" and
+"Sortierung".
+
+MOCK ONLY: a filter or an ordering the mock doesn't apply, a descending one included,
+answers ``501``, so a test can't rest on one that is silently ignored. A value that
+should be an id but isn't a number makes the mock fail with ``500``.
 """
 
 from collections.abc import Callable, Mapping
@@ -14,6 +19,7 @@ from typing import Any
 type Filter = Callable[[dict[str, Any], str], bool]
 """Whether an item passes a filter with the query's value."""
 
+# basics.txt, "Pagination".
 PAGING = frozenset({"limit", "page"})
 
 
@@ -24,9 +30,9 @@ class Selection:
     filters: Mapping[str, Filter]
     """The filters the mock applies, by query parameter."""
     ordering: tuple[str, ...]
-    """The fields ``ordering`` takes (upstream "Sortierung"), ascending only."""
+    """The fields ``ordering`` takes (each page's "Sortierung"), ascending only."""
     default: tuple[str, ...]
-    """The order without ``ordering`` (upstream "Sortierung", "Default"). May name fields
+    """The order without ``ordering`` (each page's "Sortierung", "Default"). May name fields
     ``ordering`` doesn't take, and start one with ``-`` for descending."""
 
 
@@ -35,22 +41,39 @@ class NotMocked(Exception):
 
 
 def by_id(field: str) -> Filter:
-    """A filter on an id field, e.g. ``booking=6782``."""
+    """A filter on an id field, e.g. ``booking=6782`` (attachments_bookings.txt, "Filter")."""
     return lambda item, value: item[field] == int(value)
 
 
 def title_contains(item: dict[str, Any], value: str) -> bool:
-    """``title_contains``: the title contains the value, ignoring case."""
+    """``title_contains``: the title contains the value.
+
+    bookings.txt, "Filter", and inventories.txt, "Filter".
+
+    ASSUMPTION (bookings.txt, "Filter", and inventories.txt, "Filter"): case is ignored.
+    The pages don't say so; ``description=Honorarnote`` beside
+    ``description_contains=honorar`` suggests it.
+    """
     return value.lower() in item["title"].lower()
 
 
 def has_tag(item: dict[str, Any], value: str) -> bool:
-    """``tag``: one of the item's tags is the one with this id."""
+    """``tag``: one of the item's tags is the one with this id.
+
+    bookings.txt, "Filter", and inventories.txt, "Filter": the tag's id, not the
+    assignment's.
+    """
     return int(value) in {tag["tag"] for tag in item["tags"]}
 
 
 def has_attachments(item: dict[str, Any], value: str) -> bool:
-    """``has_attachments``: whether the item has attachments, as ``true`` or ``false``."""
+    """``has_attachments``: whether the item has attachments, as ``true`` or ``false``.
+
+    bookings.txt, "Filter", and inventories.txt, "Filter".
+
+    ASSUMPTION (bookings.txt, "Filter", and inventories.txt, "Filter"): any value but
+    ``true`` means ``false``; the pages only show ``true``.
+    """
     return bool(item["attachments"]) == (value == "true")
 
 
@@ -97,5 +120,10 @@ def select(
 
 
 def _sortable(value: Any) -> tuple[bool, Any]:
-    """Sort ``None`` first, then by value."""
+    """Sort ``None`` first, then by value.
+
+    ASSUMPTION (bookings.txt, "Sortierung", and inventories.txt, "Sortierung"): items
+    without a date come first, and text sorts by character code, capitals before small
+    letters and umlauts last; the pages say neither.
+    """
     return (value is not None, value if value is not None else 0)

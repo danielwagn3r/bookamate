@@ -14,8 +14,8 @@ from bookamate_mock.app import API_PREFIX, MockState, create_app
 class MockServer:
     """A running mock on ``127.0.0.1`` and a free port.
 
-    Use it as a context manager; ``base_url`` is what the client takes as its
-    ``base_url`` (or ``BOOKAMATE_BASE_URL``).
+    Use it as a context manager, and give ``base_url`` to the code under test as
+    bookamat's address.
     """
 
     def __init__(self) -> None:

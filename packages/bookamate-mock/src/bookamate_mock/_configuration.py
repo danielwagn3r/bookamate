@@ -1,7 +1,9 @@
 """Configuration lists per package: settings, exemptions, the predefined lists and the preferences.
 
 Each answers the upstream page's example, with synthetic ids where the example has
-none per package, and the formats docs/bookamat-api/configuration.md records.
+none per package, in the formats of docs/bookamat-api/configuration.md, "Field formats".
+The examples don't join by id across pages, nor do they here
+(docs/bookamat-api/configuration.md, "Upstream examples disagree on ids").
 """
 
 import copy
@@ -21,7 +23,8 @@ _SETTING: dict[str, Any] = {
 }
 
 
-# user.txt, "Freibeträge": the upstream example; its id is the package's.
+# user.txt, "Freibeträge": the upstream example, one per package, with the package's id
+# as a synthetic id.
 _EXEMPTION: dict[str, Any] = {
     "exemption_9221": "2500.00",
     "exemption_9227": "0.00",
@@ -34,10 +37,9 @@ _EXEMPTION: dict[str, Any] = {
 }
 
 
-# configuration.txt, "Vordefinierte Steuerkonten": the upstream examples, with the
-# nested purchase tax accounts as id and name only, as bookamat answers
-# (configuration.md, "Nested purchase tax accounts"). Synthetic expense accounts
-# follow: the live list holds more than 100 (its ?limit=100 page links to a next one).
+# configuration.txt, "Vordefinierte Steuerkonten": the upstream examples.
+# docs/bookamat-api/configuration.md, "More than 100 predefined cost accounts": synthetic
+# expense accounts follow, so the list takes more than one page, as live.
 _PREDEFINED_COST_ACCOUNTS: list[dict[str, Any]] = [
     {
         "id": 120,
@@ -119,9 +121,9 @@ _COUNTERS = {
     "counter_bookingtemplates": 0,
 }
 
-# The examples of each page's "Liste der …", one page per preference resource.
+# The examples of each page's list section, one page per preference resource.
 _PREFERENCES: dict[str, list[dict[str, Any]]] = {
-    # bank_accounts.txt
+    # bank_accounts.txt, "Liste der Zahlungsmittelkonten"
     "preferences/bankaccounts/": [
         {
             "id": 1254,
@@ -146,7 +148,7 @@ _PREFERENCES: dict[str, list[dict[str, Any]]] = {
             "counter_bookingtemplates": 5,
         },
     ],
-    # cost_accounts.txt
+    # cost_accounts.txt, "Liste der Steuerkonten"
     "preferences/costaccounts/": [
         {
             **_PREDEFINED_COST_ACCOUNTS[0],
@@ -170,7 +172,7 @@ _PREFERENCES: dict[str, list[dict[str, Any]]] = {
             "counter_booked_bookings": 2,
         },
     ],
-    # purchasetax_accounts.txt
+    # purchasetax_accounts.txt, "Liste der Umsatzsteuerkonten"
     "preferences/purchasetaxaccounts/": [
         {
             **_PREDEFINED_PURCHASETAX_ACCOUNTS[0],
@@ -193,7 +195,7 @@ _PREFERENCES: dict[str, list[dict[str, Any]]] = {
             "counter_bookingtemplates": 12,
         },
     ],
-    # cost_centres.txt
+    # cost_centres.txt, "Liste der Kostenstellen"
     "preferences/costcentres/": [
         {
             "id": 4512,
@@ -213,7 +215,7 @@ _PREFERENCES: dict[str, list[dict[str, Any]]] = {
             "counter_inventories": 0,
         },
     ],
-    # tags.txt
+    # tags.txt, "Liste der Tags"
     "preferences/tags/": [
         {
             "id": 5684,
@@ -231,7 +233,7 @@ _PREFERENCES: dict[str, list[dict[str, Any]]] = {
             "counter_inventories": 0,
         },
     ],
-    # foreign_business_bases.txt
+    # foreign_business_bases.txt, "Liste der Betriebsstätten"
     "preferences/foreignbusinessbases/": [
         {
             "id": 9801,
@@ -274,7 +276,9 @@ CONFIGURATION_MODELS = {
     "preferences/foreignbusinessbases/": "ForeignBusinessBase",
 }
 """The lists served, by their path within a package, with the model name an unknown id's
-``404`` gives. Only ``Tag`` is verified (docs/bookamat-api/basics.md, "Unknown ids")."""
+``404`` gives (docs/bookamat-api/basics.md, "Unknown ids").
+
+ASSUMPTION (docs/bookamat-api/basics.md, "Unknown ids"): every name but ``Tag``."""
 
 
 def initial_configuration(package_id: int) -> dict[str, list[dict[str, Any]]]:
