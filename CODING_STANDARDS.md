@@ -23,6 +23,7 @@
 | [12-Factor: Backing Services](https://12factor.net/backing-services) | bookamat is reached only through the client seam, with a configurable base URL, so tests of both packages can point it at `bookamate-mock`, for both async and sync variants | Reviewer | review |
 | [OWASP API Security Top 10](https://owasp.org/API-Security/), [Secrets Management](https://cheatsheetseries.owasp.org/cheatsheets/Secrets_Management_Cheat_Sheet.html), [CWE-798](https://cwe.mitre.org/data/definitions/798.html) | Credentials only from the environment or configuration, never in the repo; no real Subdomain either, only placeholders (`.gitleaks.toml`) | gitleaks; GitHub push protection | pre-commit, CI, push |
 | [OWASP Logging](https://cheatsheetseries.owasp.org/cheatsheets/Logging_Cheat_Sheet.html), [CWE-532](https://cwe.mitre.org/data/definitions/532.html) | No API key and no booking data in logs, errors or tool results | Tests; reviewer for new log and error paths | CI, review |
+| [Conventional Commits](https://www.conventionalcommits.org/) via [commitlint](https://commitlint.js.org/) | Commit messages: type, subject in sentence case (`README.md`, "Commit convention") | commitlint | commit-msg hook, CI (pull requests, except Dependabot's) |
 | [Google: What to look for in a code review](https://google.github.io/eng-practices/review/reviewer/looking-for.html) | Design, complexity, naming, comments | Reviewer | review |
 
 Where a repo decision (ADR) departs from a standard, the ADR wins.

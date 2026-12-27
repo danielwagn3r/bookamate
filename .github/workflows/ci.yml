@@ -77,6 +77,7 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
         with:
+          fetch-depth: 0  # commitlint reads the pull request's commits
           persist-credentials: false
       - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951  # v10.4.2
         with:
@@ -88,6 +89,12 @@ jobs:
           SKIP: gitleaks
           # Lets zizmor check online that every pinned SHA exists in its action's repo.
           GH_TOKEN: ${{ github.token }}
+      # Dependabot's subjects start in lowercase ("bump …"), which sentence-case rejects.
+      - name: commitlint
+        if: ${{ github.event_name == 'pull_request' && github.event.pull_request.user.login != 'dependabot[bot]' }}
+        # The checkout is GitHub's merge of the pull request (HEAD^2) into main (HEAD^1).
+        # The event's base.sha can be older than main and would add main's own commits.
+        run: uv run pre-commit run commitlint-range --hook-stage manual --from-ref HEAD^1 --to-ref HEAD^2
 
   gitleaks:
     name: gitleaks

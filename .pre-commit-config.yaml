@@ -1,5 +1,6 @@
 # Run all hooks: uv run pre-commit run --all-files
-# Install the git hook once: uv run pre-commit install
+# Install the git hooks once: uv run pre-commit install
+default_install_hook_types: [pre-commit, commit-msg]
 
 # For hooks whose manifest names no stages; else they'd run in every stage.
 default_stages: [pre-commit]
@@ -35,6 +36,23 @@ repos:
         entry: gitleaks git --redact --verbose
         stages: [manual]
         always_run: true
+
+  # Commit messages, by commitlint.config.mjs: each one as it's written, and a pull
+  # request's commits in CI's lint job (--from-ref and --to-ref set the two variables).
+  - repo: https://github.com/alessandrojcm/commitlint-pre-commit-hook
+    rev: v9.27.0
+    hooks:
+      - id: commitlint
+        stages: [commit-msg]
+        additional_dependencies: ["@commitlint/config-conventional"]
+      - id: commitlint
+        alias: commitlint-range
+        name: commitlint over a range of commits
+        entry: bash -c 'commitlint --verbose --from "$PRE_COMMIT_FROM_REF" --to "$PRE_COMMIT_TO_REF"'
+        stages: [manual]
+        always_run: true
+        pass_filenames: false
+        additional_dependencies: ["@commitlint/config-conventional"]
 
   # The workflows' syntax and expressions, and with shellcheck installed (as on GitHub's
   # runners) the shell in `run:` blocks. Ignored messages: .github/actionlint.yaml.
