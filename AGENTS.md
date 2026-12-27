@@ -8,7 +8,7 @@ Package names and commands use hyphens (`bookamate-mcp`, `bookamate-mock`); thei
 
 Run from the repo root.
 
-- Setup: `uv sync --all-packages`
+- Setup: `uv sync --all-packages && uv run pre-commit install`
 - Tests: `uv run pytest` (one package: `uv run pytest packages/bookamate`)
 - Lint and types: `uv run ruff check --fix && uv run ruff format && uv run pyright`
 - Regenerate the sync client: `uv run python scripts/generate_sync.py`
@@ -64,6 +64,8 @@ Credentials live only in the root `.env`. Reference them by variable name (`uv r
 `main` is always releasable. Every change goes on a short-lived branch from `main` before writing code or committing and reaches it through a pull request. When a skill says "commit to the current branch", that means this feature branch, never `main`.
 
 Commit on the feature branch and leave pushing to the maintainer: they review commits locally and often amend or rewrite them before pushing. Push only when asked, and check `git log` and `git status` first when adding commits to a branch they may have reviewed or changed locally.
+
+Commit messages: `<type>: <Subject in sentence case>`, checked by a hook (`README.md`, "Commit convention").
 
 A change beyond the issue's scope (e.g. to another tool or resource) goes in its own commit on the same branch, one per tool or resource, without the issue's number.
 

@@ -1,15 +1,65 @@
 # Run all hooks: uv run pre-commit run --all-files
-# Install the git hook once: uv run pre-commit install
+# Install the git hooks once: uv run pre-commit install
+default_install_hook_types: [pre-commit, commit-msg]
+
+# For hooks whose manifest names no stages; else they'd run in every stage.
+default_stages: [pre-commit]
+
 repos:
+  # --enforce-all and --assume-in-merge: without them the two hooks look only at newly
+  # added files and only during a merge, so in CI they'd check nothing.
+  - repo: https://github.com/pre-commit/pre-commit-hooks
+    rev: v6.0.0
+    hooks:
+      - id: check-yaml
+      - id: check-toml
+      - id: check-merge-conflict
+        args: [--assume-in-merge]
+      - id: check-added-large-files
+        args: [--enforce-all]
+      - id: mixed-line-ending
+
   - repo: https://github.com/DavidAnson/markdownlint-cli2
     rev: v0.24.2
     hooks:
       - id: markdownlint-cli2
 
   - repo: https://github.com/gitleaks/gitleaks
-    rev: v8.30.0
+    rev: v8.30.1
     hooks:
       - id: gitleaks
+      # The whole history, for CI's gitleaks job. By hand:
+      # uv run pre-commit run gitleaks-history --hook-stage manual
+      - id: gitleaks
+        alias: gitleaks-history
+        name: Detect hardcoded secrets in the whole history
+        entry: gitleaks git --redact --verbose
+        stages: [manual]
+        always_run: true
+
+  # Commit messages, by commitlint.config.mjs: each one as it's written, and a pull
+  # request's commits in CI's lint job (--from-ref and --to-ref set the two variables).
+  - repo: https://github.com/alessandrojcm/commitlint-pre-commit-hook
+    rev: v9.27.0
+    hooks:
+      - id: commitlint
+        stages: [commit-msg]
+        additional_dependencies: ["@commitlint/config-conventional"]
+      - id: commitlint
+        alias: commitlint-range
+        name: commitlint over a range of commits
+        entry: bash -c 'commitlint --verbose --from "$PRE_COMMIT_FROM_REF" --to "$PRE_COMMIT_TO_REF"'
+        stages: [manual]
+        always_run: true
+        pass_filenames: false
+        additional_dependencies: ["@commitlint/config-conventional"]
+
+  # The workflows' syntax and expressions, and with shellcheck installed (as on GitHub's
+  # runners) the shell in `run:` blocks. Ignored messages: .github/actionlint.yaml.
+  - repo: https://github.com/rhysd/actionlint
+    rev: v1.7.12
+    hooks:
+      - id: actionlint
 
   # bookamate-mcp's server.json against the MCP Registry's schema, offline. The copy is
   # https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json, the

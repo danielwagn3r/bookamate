@@ -1,5 +1,10 @@
-# Keeps the SHA pins in .github/workflows/ and .github/actions/ up to date, and the
-# digest of the container image's base (packages/bookamate-mcp/Dockerfile, ADR 0015).
+# Keeps up to date: the SHA pins in .github/workflows/ and .github/actions/, the digest
+# of the container image's base (packages/bookamate-mcp/Dockerfile, ADR 0015), uv.lock,
+# and the hooks' `rev` in .pre-commit-config.yaml.
+#
+# Bumped by hand, since Dependabot can't track them:
+# - MCP_PUBLISHER_VERSION in .github/workflows/release.yml
+# - the MCP Registry's schema in scripts/schemas/, together with server.json's $schema
 version: 2
 updates:
   - package-ecosystem: github-actions
@@ -10,9 +15,36 @@ updates:
     # Wait a week before proposing a new release, so a compromised one can be pulled first.
     cooldown:
       default-days: 7
+    commit-message:
+      prefix: chore
+      include: scope
   - package-ecosystem: docker
     directory: /packages/bookamate-mcp
     schedule:
       interval: weekly
     cooldown:
       default-days: 7
+    commit-message:
+      prefix: chore
+      include: scope
+  - package-ecosystem: uv
+    directory: /
+    schedule:
+      interval: weekly
+    cooldown:
+      default-days: 7
+    # Updates uv.lock only, unless a range excludes the new release: by default Dependabot
+    # may also raise the lower bounds, which would shut out users of the packages for no need.
+    versioning-strategy: increase-if-necessary
+    commit-message:
+      prefix: chore
+      include: scope
+  - package-ecosystem: pre-commit
+    directory: /
+    schedule:
+      interval: weekly
+    cooldown:
+      default-days: 7
+    commit-message:
+      prefix: chore
+      include: scope

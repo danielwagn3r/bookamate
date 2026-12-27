@@ -1,6 +1,6 @@
 # Decisions
 
-Architectural Decision Records (ADRs) in [MADR 4](https://adr.github.io/madr/) format, one file per decision, named `NNNN-title-with-dashes.md`.
+Architectural Decision Records (ADRs) in [MADR 4](https://adr.github.io/madr/) format, one file per decision, named `NNNN-title-with-dashes.md`. Why MADR: [ADR 0000](0000-use-markdown-architectural-decision-records.md), MADR's own record, copied unchanged from its release 4.0.0.
 
 Start a new ADR from one of these templates:
 

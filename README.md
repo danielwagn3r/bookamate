@@ -84,10 +84,10 @@ Run from the repo root. Where a command needs an absolute path, replace `/path/t
 | Task | Command | Note |
 | --- | --- | --- |
 | Set up | `uv sync --all-packages` | |
-| Install the hooks | `uv run pre-commit install` | Once; the hooks then run on every commit |
+| Install the hooks | `uv run pre-commit install` | Once; the hooks then check every commit and its message. Run it again when `default_install_hook_types` in `.pre-commit-config.yaml` changes |
 | Tests | `uv run pytest` | One package: `uv run pytest packages/bookamate` |
 | Lint and types | `uv run ruff check --fix && uv run ruff format && uv run pyright` | |
-| All hooks | `uv run pre-commit run --all-files` | ruff, pyright, markdownlint, gitleaks, zizmor, sync-client check. Tracked files only: `git add` new files first |
+| All hooks | `uv run pre-commit run --all-files` | ruff, pyright, markdownlint, gitleaks, zizmor, actionlint, sync-client check, basic file checks. Tracked files only: `git add` new files first |
 | Regenerate the sync client | `uv run python scripts/generate_sync.py` | After changing `_async/`; commit both together |
 | SonarQube analysis | `uv run pytest --cov --cov-report=xml && uv run --env-file .env pysonar` | Needs `SONAR_HOST_URL` and `SONAR_TOKEN` in `.env` |
 | Check the upstream docs for changes | `uv run python scripts/fetch_api_docs.py --dry-run` | Downloads and reports, writes nothing |
@@ -108,11 +108,17 @@ Run from the repo root. Where a command needs an absolute path, replace `/path/t
 
 ### Checks, upstream docs and SonarQube
 
-CI runs the tests and all hooks on every pull request and on every push to `main`. Tests run against `bookamate-mock`, a local mock of the bookamat API, and never call a real account.
+CI runs the tests and all hooks on every pull request and on every push to `main`. The job `lowest dependencies` runs the packages' tests again with the lowest versions their requirements allow, once for all packages and once for `bookamate` on its own; if it fails, raise the lower bound that is too low. On pull requests, `lint` also checks the [commit messages](#commit-convention), except on Dependabot's, whose subjects start in lowercase. Tests run against `bookamate-mock`, a local mock of the bookamat API, and never call a real account.
 
 The [upstream docs commands](#commands) mirror the upstream docs into `docs/bookamat-api/upstream/` (gitignored, German, one `.txt` per page). Each version the script finds goes into a new folder named after the fetch time (`2026-11-30T160515Z`), `upstream/latest` points at the newest, and older folders stay untouched, so `diff -r` shows what changed between any two. A fetch without changes writes nothing. For each new version it finds compared with the previous one, the script adds an entry to the tracked [`docs/bookamat-api/upstream-changes.md`](docs/bookamat-api/upstream-changes.md): the new upstream changelog entries and the pages added, removed and changed; before committing, update the [impact table](docs/bookamat-api/impact.md) and the entry's `Affects:` line as the table describes. Rerun it before working on a resource and after a new upstream changelog entry; it lists the changed pages and prints the newest changelog date. `--base-url` mirrors from another docs root. The first run after updating moves an older flat mirror into a dated folder.
 
 SonarQube analysis runs locally against your own server, with the [command above](#commands). The settings (project key, sources, exclusions) are in `[tool.sonar]` in `pyproject.toml`.
+
+### Commit convention
+
+Commit messages follow [Conventional Commits](https://www.conventionalcommits.org/): `<type>: <Subject>`, with the types of [commitlint's conventional preset](https://github.com/conventional-changelog/commitlint/tree/master/%40commitlint/config-conventional) (`feat`, `fix`, `docs`, `chore`, …) and the subject in sentence case, e.g. `docs: Record what the probe found`. A name written in lowercase can't come first, so reword the subject: `fix: Answer errors in bookamate-mock`, not `fix: bookamate-mock answers errors`. The first line and each line of the body have at most 100 characters.
+
+[commitlint](https://commitlint.js.org/) checks this in the commit-msg hook and again in CI. Older commits don't all follow it; only new ones are checked.
 
 ### Keeping secrets and real data out of the repo
 
@@ -202,7 +208,7 @@ Both packages are released together, under one version and one tag `vX.Y.Z`, pus
 
 1. Set the version, a final `X.Y.Z` ([SemVer](https://semver.org/), see `CODING_STANDARDS.md`), in both packages' `pyproject.toml`, in `bookamate-mcp`'s pin `bookamate==X.Y.Z`, and in its `server.json`: the version, the PyPI package's version and the image's tag. The `server-json` hook checks that they agree.
 2. Merge that through a pull request, then tag the merged commit and push the tag: `git tag vX.Y.Z <commit>` and `git push origin vX.Y.Z`. Only the repository admin can create these tags ("Protect release tags").
-3. The workflow runs CI on the tagged commit and checks the tag (`vX.Y.Z`, both packages' version), `server.json` and the pin, and `mcp-publisher validate`. Then it builds both packages and checks that each carries the license. `image-test` builds the container image from those wheels and runs `scripts/smoke_mcp.py` against it without a network: it must start over stdio and list this workspace's tools. Only then does it upload all four files to PyPI, with attestations.
+3. The workflow runs CI on the tagged commit, without `gitleaks` and `lowest dependencies`, which ran on `main`, and checks the tag (`vX.Y.Z`, both packages' version), `server.json` and the pin, and `mcp-publisher validate`. Then it builds both packages and checks that each carries the license. `image-test` builds the container image from those wheels and runs `scripts/smoke_mcp.py` against it without a network: it must start over stdio and list this workspace's tools. Only then does it upload all four files to PyPI, with attestations.
 4. After the upload, three jobs run side by side:
    - `github-release` creates the GitHub Release "bookamate X.Y.Z", with the files and GitHub's generated notes since the previous `v` tag; it's what PyPI's "Changelog" links to;
    - `image` pushes the container image for amd64 and arm64 to `ghcr.io/danielwagn3r/bookamate-mcp`, tagged `X.Y.Z` and `latest`, with an SBOM, provenance and a GitHub attestation;

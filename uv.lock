@@ -66,7 +66,7 @@ dependencies = [
 requires-dist = [
     { name = "anyio", specifier = ">=4" },
     { name = "httpx", specifier = ">=0.28" },
-    { name = "pydantic", specifier = ">=2" },
+    { name = "pydantic", specifier = ">=2.12" },
     { name = "pydantic-settings", specifier = ">=2.6" },
     { name = "stamina", specifier = ">=25.2" },
 ]
@@ -129,7 +129,7 @@ dev = [
     { name = "pre-commit", specifier = ">=4" },
     { name = "pyright", specifier = ">=1.1.400" },
     { name = "pysonar", specifier = ">=1.11.0.6012" },
-    { name = "pytest", specifier = ">=8" },
+    { name = "pytest", specifier = ">=8.3.4" },
     { name = "pytest-cov", specifier = ">=7.1.0" },
     { name = "ruff", specifier = ">=0.12" },
     { name = "unasync", specifier = ">=0.6" },
