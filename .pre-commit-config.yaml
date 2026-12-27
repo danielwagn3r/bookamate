@@ -1,6 +1,23 @@
 # Run all hooks: uv run pre-commit run --all-files
 # Install the git hook once: uv run pre-commit install
+
+# For hooks whose manifest names no stages; else they'd run in every stage.
+default_stages: [pre-commit]
+
 repos:
+  # --enforce-all and --assume-in-merge: without them the two hooks look only at newly
+  # added files and only during a merge, so in CI they'd check nothing.
+  - repo: https://github.com/pre-commit/pre-commit-hooks
+    rev: v6.0.0
+    hooks:
+      - id: check-yaml
+      - id: check-toml
+      - id: check-merge-conflict
+        args: [--assume-in-merge]
+      - id: check-added-large-files
+        args: [--enforce-all]
+      - id: mixed-line-ending
+
   - repo: https://github.com/DavidAnson/markdownlint-cli2
     rev: v0.24.2
     hooks:
