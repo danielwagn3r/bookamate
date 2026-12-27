@@ -1,7 +1,7 @@
 """Accounts (``/user/accounts/``) in both client variants, against ``bookamate-mock``.
 
 Error bodies are the upstream docs' examples (basics.html, "Fehlermeldungen" and
-"Parallele Requests"); bookamat documents no body for 401.
+"Parallele Requests") unless a test says otherwise; bookamat documents no body for 401.
 """
 
 import pytest
@@ -99,3 +99,20 @@ async def test_accounts_get_of_an_unknown_id_raises_api_404(client: AsyncClient 
         await call(client.accounts.get(999_999))
 
     assert raised.value.code == "api:404"
+
+
+@pytest.mark.anyio
+async def test_an_error_body_that_isnt_json_gives_the_generic_message(
+    client: AsyncClient | Client, bookamate_mock: MockServer
+) -> None:
+    # bookamat's 404 page until 2026-12-21, shortened (docs/bookamat-api/basics.md,
+    # "Packages without access").
+    bookamate_mock.state.fail_next(404, "<!DOCTYPE html><title>Seite nicht gefunden</title>")
+
+    with pytest.raises(BookamatError) as raised:
+        await call(client.accounts.list())
+
+    assert (raised.value.code, raised.value.message) == (
+        "api:404",
+        "bookamat answered 404 Not Found",
+    )

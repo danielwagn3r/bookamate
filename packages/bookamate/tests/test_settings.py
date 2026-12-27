@@ -49,28 +49,25 @@ async def test_settings_list_returns_the_packages_settings(client: AsyncClient |
 
 
 @pytest.mark.anyio
-async def test_a_year_without_a_package_raises_api_403_inactive_user(
+async def test_a_year_without_a_package_raises_api_403_with_bookamats_message(
     client: AsyncClient | Client,
 ) -> None:
     # docs/bookamat-api/basics.md, "Packages without access"
     with pytest.raises(BookamatError) as raised:
         await call(client.account("at", 2019).settings.list())
 
-    assert (raised.value.code, raised.value.message) == ("api:403", "Inactive user.")
+    assert (raised.value.code, raised.value.message) == ("api:403", "No active package.")
 
 
 @pytest.mark.anyio
-async def test_a_year_bookamat_doesnt_offer_raises_api_404_despite_the_html_body(
+async def test_a_year_bookamat_doesnt_offer_raises_api_404_with_bookamats_message(
     client: AsyncClient | Client,
 ) -> None:
     # docs/bookamat-api/basics.md, "Packages without access"
     with pytest.raises(BookamatError) as raised:
         await call(client.account("at", 2028).settings.list())
 
-    assert (raised.value.code, raised.value.message) == (
-        "api:404",
-        "bookamat answered 404 Not Found",
-    )
+    assert (raised.value.code, raised.value.message) == ("api:404", "Not found.")
 
 
 @pytest.mark.anyio
