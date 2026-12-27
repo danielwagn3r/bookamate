@@ -10,7 +10,7 @@ from bookamate._async._resource import ReadableResource
 from bookamate._async._transport import Transport
 from bookamate._errors import parse_response
 from bookamate._query import query
-from bookamate._web import AccountPages, ListPage
+from bookamate._web import AccountPaths, ListPage
 from bookamate.models import (
     BookingAttachment,
     BookingAttachmentDownload,
@@ -48,14 +48,14 @@ class BookingAttachments(_Attachments[BookingAttachment, BookingAttachmentDownlo
     (docs/bookamat-api/web-ui.md).
     """
 
-    def __init__(self, transport: Transport, pages: AccountPages) -> None:
+    def __init__(self, transport: Transport, paths: AccountPaths) -> None:
         super().__init__(
             transport,
-            pages.api_path("bookings/attachments/"),
+            paths.api_path("bookings/attachments/"),
             BookingAttachment,
             BookingAttachmentDownload,
         )
-        ListPage.__init__(self, pages, "buchungen/anhaenge/alle-monate/")
+        ListPage.__init__(self, paths, "buchungen/anhaenge/alle-monate/")
 
     async def list(
         self,
@@ -90,14 +90,14 @@ class InventoryAttachments(
     (docs/bookamat-api/web-ui.md).
     """
 
-    def __init__(self, transport: Transport, pages: AccountPages) -> None:
+    def __init__(self, transport: Transport, paths: AccountPaths) -> None:
         super().__init__(
             transport,
-            pages.api_path("inventories/attachments/"),
+            paths.api_path("inventories/attachments/"),
             InventoryAttachment,
             InventoryAttachmentDownload,
         )
-        ListPage.__init__(self, pages, "anlagen/anhaenge/")
+        ListPage.__init__(self, paths, "anlagen/anhaenge/")
 
     async def list(
         self,

@@ -3,12 +3,12 @@
 
 from bookamate._sync._resource import ReadableResource
 from bookamate._sync._transport import Transport
-from bookamate._web import AccountPages
+from bookamate._web import AccountPaths
 from bookamate.models import Exemption
 
 
 class Exemptions(ReadableResource[Exemption]):
     """The Account's tax exemptions (Freibeträge), one item."""
 
-    def __init__(self, transport: Transport, pages: AccountPages) -> None:
-        super().__init__(transport, pages.api_path("user/exemptions/"), Exemption)
+    def __init__(self, transport: Transport, paths: AccountPaths) -> None:
+        super().__init__(transport, paths.api_path("user/exemptions/"), Exemption)

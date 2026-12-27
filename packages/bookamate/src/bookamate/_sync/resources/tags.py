@@ -3,13 +3,13 @@
 
 from bookamate._sync._resource import ReadableResource
 from bookamate._sync._transport import Transport
-from bookamate._web import AccountPages, ListPage
+from bookamate._web import AccountPaths, ListPage
 from bookamate.models import Tag
 
 
 class Tags(ReadableResource[Tag], ListPage):
     """The user's tags (Tags)."""
 
-    def __init__(self, transport: Transport, pages: AccountPages) -> None:
-        super().__init__(transport, pages.api_path("preferences/tags/"), Tag)
-        ListPage.__init__(self, pages, "einstellungen/tags/")
+    def __init__(self, transport: Transport, paths: AccountPaths) -> None:
+        super().__init__(transport, paths.api_path("preferences/tags/"), Tag)
+        ListPage.__init__(self, paths, "einstellungen/tags/")

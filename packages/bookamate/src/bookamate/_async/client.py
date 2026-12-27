@@ -55,44 +55,44 @@ class AsyncAccountClient:
     def __init__(
         self, transport: Transport, country: str, year: int, subdomain: str | None
     ) -> None:
-        self._pages = _web.AccountPages(subdomain, _web.normalize_country(country), year)
-        self.country = self._pages.country
+        self._paths = _web.AccountPaths(subdomain, _web.normalize_country(country), year)
+        self.country = self._paths.country
         """The Account's Country Code, e.g. ``"at"``."""
         self.year = year
         """The Account's year."""
-        self.settings = Settings(transport, self._pages)
+        self.settings = Settings(transport, self._paths)
         """The Account's Settings (Grundeinstellungen)."""
-        self.bookings = Bookings(transport, self._pages)
+        self.bookings = Bookings(transport, self._paths)
         """The Account's bookings (Buchungen), of every status."""
-        self.booking_tags = BookingTags(transport, self._pages)
+        self.booking_tags = BookingTags(transport, self._paths)
         """The tags assigned to the Account's bookings (Buchungstags)."""
-        self.booking_attachments = BookingAttachments(transport, self._pages)
+        self.booking_attachments = BookingAttachments(transport, self._paths)
         """The files attached to the Account's bookings (Buchungsanhänge)."""
-        self.inventories = Inventories(transport, self._pages)
+        self.inventories = Inventories(transport, self._paths)
         """The Account's inventories (Anlagen), assets written off over several years."""
-        self.inventory_tags = InventoryTags(transport, self._pages)
+        self.inventory_tags = InventoryTags(transport, self._paths)
         """The tags assigned to the Account's inventories (Anlagentags)."""
-        self.inventory_attachments = InventoryAttachments(transport, self._pages)
+        self.inventory_attachments = InventoryAttachments(transport, self._paths)
         """The files attached to the Account's inventories (Anlagenanhänge)."""
-        self.exemptions = Exemptions(transport, self._pages)
+        self.exemptions = Exemptions(transport, self._paths)
         """The Account's tax exemptions (Freibeträge), one item."""
-        self.predefined_cost_accounts = PredefinedCostAccounts(transport, self._pages)
+        self.predefined_cost_accounts = PredefinedCostAccounts(transport, self._paths)
         """Every cost account bookamat offers (Vordefinierte Steuerkonten), over 100."""
-        self.predefined_purchasetax_accounts = PredefinedPurchaseTaxAccounts(transport, self._pages)
+        self.predefined_purchasetax_accounts = PredefinedPurchaseTaxAccounts(transport, self._paths)
         """Every purchase tax account bookamat offers (Vordefinierte Umsatzsteuerkonten)."""
-        self.deductibility_types = DeductibilityTypes(transport, self._pages)
+        self.deductibility_types = DeductibilityTypes(transport, self._paths)
         """The depreciation types for inventories (Abschreibungsarten)."""
-        self.bank_accounts = BankAccounts(transport, self._pages)
+        self.bank_accounts = BankAccounts(transport, self._paths)
         """The user's bank accounts and other means of payment (Zahlungsmittelkonten)."""
-        self.cost_accounts = CostAccounts(transport, self._pages)
+        self.cost_accounts = CostAccounts(transport, self._paths)
         """The cost accounts the user activated (Steuerkonten)."""
-        self.purchasetax_accounts = PurchaseTaxAccounts(transport, self._pages)
+        self.purchasetax_accounts = PurchaseTaxAccounts(transport, self._paths)
         """The purchase tax accounts the user activated (Umsatzsteuerkonten)."""
-        self.cost_centres = CostCentres(transport, self._pages)
+        self.cost_centres = CostCentres(transport, self._paths)
         """The user's cost centres (Kostenstellen)."""
-        self.tags = Tags(transport, self._pages)
+        self.tags = Tags(transport, self._paths)
         """The user's tags (Tags)."""
-        self.foreign_business_bases = ForeignBusinessBases(transport, self._pages)
+        self.foreign_business_bases = ForeignBusinessBases(transport, self._paths)
         """The user's foreign business bases (Betriebsstätten)."""
 
     def web_url(self) -> str:
@@ -101,7 +101,7 @@ class AsyncAccountClient:
         Raises:
             RuntimeError: If the client has no Subdomain.
         """
-        return self._pages.url("dashboard/")
+        return self._paths.web_url("dashboard/")
 
     def __repr__(self) -> str:
         return f"{type(self).__name__}(country={self.country!r}, year={self.year!r})"
