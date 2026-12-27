@@ -20,8 +20,9 @@ Behaviour that applies to every resource (trailing slash, `OPTIONS`, `Content-Ty
 ### Default ordering
 
 - **Upstream:** "Sortierung": `ordering` with `id`, `title`, `date`, `date_invoice`, `date_delivery`, `create_date`, `update_date`. Since 2026-12-21 it gives the default: `"date", "title", Belegnummer` (the document number, which isn't an `ordering` field).
-- **Live:** without `ordering`, results come by `date`, ascending. Bookings on the same `date` were in neither `id` nor `document_number` order. That doesn't contradict upstream's default, since `title` comes before the document number; whether they were in `title` order wasn't checked. Pass `ordering` (e.g. `date,id`) wherever the order matters, such as across pages: two bookings with the same date and title still have no defined order for a client, which can't sort by the document number.
+- **Live:** without `ordering`, results come by `date`, ascending. Bookings on the same `date` were in neither `id` nor `document_number` order. That doesn't contradict upstream's default, since `title` comes before the document number; whether they were in `title` order wasn't checked. Pass `ordering` (e.g. `date,id`) wherever the order matters, such as across pages: only booked bookings (status `"1"`) have a document number, so others with the same date and title have no documented order.
 - **Descending:** `basics.txt`, "Filter, Sortierung", documents a minus before the field (`?ordering=-date`); it did so before 2026-12-21 as well, and `inventories.txt` now uses one as its default (`"-date_purchase"`). Not verified live. The client and the MCP tools offer ascending fields only.
+- **In `bookamate-mock`:** without `ordering`, by `date`, `title` and `document_number`, as upstream documents. The number is compared as text (`1-10` before `1-9`), an assumption: upstream doesn't say how it sorts. `ordering=document_number` and a descending field answer `501` (not mocked).
 - **Reported upstream:** #32, section 6; resolved on 2026-12-21.
 
 ### Field formats
@@ -51,17 +52,17 @@ No longer a deviation: since 2026-12-21, "Liste der importierten Buchungen" docu
 
 ### Imported bookings can't be changed
 
-- **Upstream before 2026-12-21:** changing an imported booking turns it into a regular or open booking, depending on whether the change sets a date.
-- **Upstream since 2026-12-21:** "Importierte Buchungen können nicht geändert werden". To book an import, add a new booking and optionally delete the import. The changelog doesn't name this change.
+- **Upstream since 2026-11-30:** "Importierte Buchungen (Status "4") können nicht mehr geändert werden, es wird der Statuscode 405 zurückgegeben" (`changelog.txt`; `bookings.txt`, "Buchung ändern"). To book an import, add a new booking and optionally delete the import.
+- **Until 2026-12-21**, `bookings.txt`, "Liste der importierten Buchungen", contradicted this: changing an imported booking turned it into a regular or open one. That remark is gone.
 - **Not verified live:** no write has been sent. `OPTIONS` on `/bookings/{id}/` lists `PUT` for any id, so it can't tell an imported booking apart.
-- **In the MCP server:** `list_bookings` and `get_booking` describe status `"4"` as "imported (importiert, not yet edited)", which suggests an edit would turn it into another status.
+- **In the MCP server:** `list_bookings` and `get_booking` say of status `"4"` that it can't be changed, only booked by adding a new booking.
 
 ## Tag assignments (`/bookings/tags/`)
 
 - **Upstream:** `tags_bookings.txt`: `ordering` by `id`, `booking`, `tag`, `name`; default `"id"` since 2026-12-21.
 - **Live:** list and detail answer `id`, `booking`, `tag`, `name`, as upstream documents; a booking's own `tags` hold `id`, `tag`, `name`.
 - **Verified:** 2026-12-05, run by the maintainer via `scripts/probe_api.py`, GET on `/bookings/tags/`, `/bookings/tags/{id}/` and `/bookings/`; shapes only (`live/2026-12-05T193050Z/tags_bookings/reads.json`, `bookings/reads.json`).
-- **Order without `ordering`:** `id`, as upstream documents since 2026-12-21 and as `bookamate-mock` already orders; not verified live, since the probe records shapes only.
+- **Order without `ordering`:** `id`, as upstream documents since 2026-12-21 and as `bookamate-mock` orders; not verified live, since the probe records shapes only.
 
 ## Write schema from OPTIONS
 

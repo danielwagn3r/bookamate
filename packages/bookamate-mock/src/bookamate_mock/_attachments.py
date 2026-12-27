@@ -20,14 +20,14 @@ def download(attachment: dict[str, Any]) -> dict[str, Any]:
     return {**attachment, "mimetype": mimetype or "text/plain", "file": _CONTENT}
 
 
-# "Filter" and "Sortierung" of each page; without ``ordering`` by ``id`` (assumption).
+# attachments_*.txt, "Filter" and "Sortierung", its default ``id`` included.
 BOOKING_ATTACHMENTS = Selection(
     filters={"booking": by_id("booking")},
     ordering=("id", "booking", "name", "size"),
-    default="id",
+    default=("id",),
 )
 INVENTORY_ATTACHMENTS = Selection(
     filters={"inventory": by_id("inventory")},
     ordering=("id", "inventory", "name", "size"),
-    default="id",
+    default=("id",),
 )

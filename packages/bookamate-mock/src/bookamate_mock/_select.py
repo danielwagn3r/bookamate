@@ -25,8 +25,9 @@ class Selection:
     """The filters the mock applies, by query parameter."""
     ordering: tuple[str, ...]
     """The fields ``ordering`` takes (upstream "Sortierung"), ascending only."""
-    default: str
-    """The ordering without ``ordering``, comma-separated."""
+    default: tuple[str, ...]
+    """The order without ``ordering`` (upstream "Sortierung", "Default"). May name fields
+    ``ordering`` doesn't take, and start one with ``-`` for descending."""
 
 
 class NotMocked(Exception):
@@ -63,11 +64,21 @@ def select(
             raise NotMocked(f"filter {name}")
         check = selection.filters[name]
         selected = [item for item in selected if check(item, value)]
-    order = query.get("ordering", selection.default).split(",")
-    for field in order:
-        if field not in selection.ordering:
-            raise NotMocked(f"ordering {field}")
-    return sorted(selected, key=lambda item: [_sortable(item[field]) for field in order])
+    order = selection.default
+    if "ordering" in query:
+        order = tuple(query["ordering"].split(","))
+        for field in order:
+            if field not in selection.ordering:
+                raise NotMocked(f"ordering {field}")
+    # Sorting is stable: the last field first leaves the first one deciding.
+    for field in reversed(order):
+        name = field.removeprefix("-")
+        selected = sorted(
+            selected,
+            key=lambda item, name=name: _sortable(item[name]),
+            reverse=field.startswith("-"),
+        )
+    return selected
 
 
 def _sortable(value: Any) -> tuple[bool, Any]:

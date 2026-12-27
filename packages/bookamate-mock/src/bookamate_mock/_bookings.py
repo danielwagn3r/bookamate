@@ -156,8 +156,9 @@ def _amounts(booking: dict[str, Any], field: str) -> set[Any]:
 
 
 # bookings.txt, "Filter": only those tests use; the rest answer 501. "Sortierung":
-# without ``ordering``, by ``date`` (bookings.md, "Default ordering"); the order among
-# equal dates is unspecified live, by ``id`` here.
+# without ``ordering``, by date, title and document number ("Belegnummer"), which
+# ``ordering`` doesn't take. The number is compared as text, "1-10" before "1-9"
+# (assumption).
 BOOKINGS = Selection(
     filters={
         "group": lambda booking, value: value in _amounts(booking, "group"),
@@ -173,13 +174,12 @@ BOOKINGS = Selection(
         "has_attachments": lambda booking, value: bool(booking["attachments"]) == (value == "true"),
     },
     ordering=("id", "title", "date", "date_invoice", "date_delivery", "create_date", "update_date"),
-    default="date,id",
+    default=("date", "title", "document_number"),
 )
 
-# tags_bookings.txt, "Filter" and "Sortierung"; without ``ordering`` by ``id``
-# (assumption).
+# tags_bookings.txt, "Filter" and "Sortierung", its default ``id`` included.
 BOOKING_TAGS = Selection(
     filters={"booking": by_id("booking"), "tag": by_id("tag")},
     ordering=("id", "booking", "tag", "name"),
-    default="id",
+    default=("id",),
 )

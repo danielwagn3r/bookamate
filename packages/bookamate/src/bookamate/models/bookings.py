@@ -27,7 +27,7 @@ class BookingStatus(Choice):
     DELETED = "3"
     """Deleted (gelöscht): restorable."""
     IMPORTED = "4"
-    """Imported (importiert), e.g. from a bank statement, not yet edited."""
+    """Imported (importiert), e.g. from a bank statement; bookamat doesn't let it be changed."""
 
 
 class AmountGroup(Choice):

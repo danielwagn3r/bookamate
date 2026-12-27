@@ -99,7 +99,7 @@ def initial_inventories() -> list[dict[str, Any]]:
 
 
 # inventories.txt, "Filter": only those tests use; the rest answer 501. "Sortierung":
-# no default upstream; by ``id`` here (assumption, inventories.md).
+# without ``ordering``, newest purchase first.
 INVENTORIES = Selection(
     filters={
         "title_contains": lambda item, value: value.lower() in item["title"].lower(),
@@ -110,13 +110,12 @@ INVENTORIES = Selection(
         "has_attachments": lambda item, value: bool(item["attachments"]) == (value == "true"),
     },
     ordering=("id", "title", "date_purchase", "date_commissioning", "date_disposal"),
-    default="id",
+    default=("-date_purchase",),
 )
 
-# tags_inventories.txt, "Filter" and "Sortierung"; without ``ordering`` by ``id``
-# (assumption).
+# tags_inventories.txt, "Filter" and "Sortierung", its default ``id`` included.
 INVENTORY_TAGS = Selection(
     filters={"inventory": by_id("inventory"), "tag": by_id("tag")},
     ordering=("id", "inventory", "tag", "name"),
-    default="id",
+    default=("id",),
 )

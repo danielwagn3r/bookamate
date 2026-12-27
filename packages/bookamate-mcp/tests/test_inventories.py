@@ -50,8 +50,8 @@ async def test_list_inventories_lists_a_page_with_context(
         "next_page": None,
         "previous_page": 1,
     }
-    [monitor] = structured(result)["data"]["inventories"]
-    assert (monitor["id"], monitor["deductibility_type"]["name"]) == (7897, "Sofortabschreibung")
+    [laptop] = structured(result)["data"]["inventories"]
+    assert (laptop["id"], laptop["deductibility_type"]["name"]) == (7896, "Linear")
     assert inventory_requests(bookamate_mock) == [
         ("at/2026/inventories/", {"limit": "1", "page": "2"})
     ]

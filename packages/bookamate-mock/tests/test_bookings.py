@@ -85,8 +85,33 @@ def test_an_unknown_booking_answers_404(bookamate_mock: MockServer) -> None:
     assert get(bookamate_mock, "bookings/999999/").status_code == 404
 
 
-def test_bookings_come_by_date_without_ordering(bookamate_mock: MockServer) -> None:
-    assert ids(get(bookamate_mock, "bookings/")) == [6782, 6783]
+def test_bookings_come_by_date_title_and_document_number_without_ordering(
+    bookamate_mock: MockServer,
+) -> None:
+    # bookings.txt, "Sortierung": default "date", "title", Belegnummer.
+    bookings = bookamate_mock.state.package("bookings", "at", 2026)
+    booked = bookings[0]
+    bookings[:] = [
+        {**booked, "id": id, "date": date, "title": title, "document_number": number}
+        for id, date, title, number in [
+            (1, "2026-01-02", "Miete", "1-1"),
+            (2, "2026-01-01", "Strom", "1-2"),
+            (3, "2026-01-01", "Miete", "1-4"),
+            (4, "2026-01-01", "Miete", "1-3"),
+        ]
+    ]
+
+    assert ids(get(bookamate_mock, "bookings/")) == [4, 3, 2, 1]
+
+
+@pytest.mark.parametrize("field", ["document_number", "-date"])
+def test_an_ordering_the_mock_doesnt_apply_answers_501(
+    bookamate_mock: MockServer, field: str
+) -> None:
+    response = get(bookamate_mock, f"bookings/?ordering=date,{field}")
+
+    assert response.status_code == 501
+    assert response.json() == {"detail": f"not mocked: ordering {field}"}
 
 
 def test_ordering_sorts_by_the_given_fields(bookamate_mock: MockServer) -> None:
