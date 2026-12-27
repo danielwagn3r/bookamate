@@ -24,9 +24,17 @@ repos:
       - id: markdownlint-cli2
 
   - repo: https://github.com/gitleaks/gitleaks
-    rev: v8.30.0
+    rev: v8.30.1
     hooks:
       - id: gitleaks
+      # The whole history, for CI's gitleaks job. By hand:
+      # uv run pre-commit run gitleaks-history --hook-stage manual
+      - id: gitleaks
+        alias: gitleaks-history
+        name: Detect hardcoded secrets in the whole history
+        entry: gitleaks git --redact --verbose
+        stages: [manual]
+        always_run: true
 
   # The workflows' syntax and expressions, and with shellcheck installed (as on GitHub's
   # runners) the shell in `run:` blocks. Ignored messages: .github/actionlint.yaml.

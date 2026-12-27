@@ -1,7 +1,7 @@
 # gitleaks: the default secret rules, plus the user's bookamat Subdomain.
 # The repository is public; a real Subdomain names a customer of bookamat and,
 # with the web UI's paths, their pages. Docs, tests and examples use placeholders.
-# Read by the pre-commit hook and by gitleaks-action in CI.
+# Read by both gitleaks hooks: staged changes on commit, the whole history in CI.
 # The placeholders, the same in every rule: example, your-subdomain, your-account
 # (in old commits, which CI scans too) and bookamat's own hosts www and api.
 
