@@ -12,8 +12,7 @@ Every behaviour says where it comes from, in one of four forms:
 - ``MOCK ONLY: …``: not bookamat's behaviour, but the mock's own.
 
 MOCK ONLY: anything not mocked answers ``501 Not Implemented``, so a test fails loudly
-instead of getting an invented answer. The exception: the Accounts and the configuration
-lists ignore filters and ``ordering`` (``list_accounts``, ``_add_configuration_list``).
+instead of getting an invented answer.
 """
 
 import asyncio
@@ -352,10 +351,10 @@ def create_app() -> FastAPI:
         return JSONResponse({"detail": exc.detail}, status_code=exc.status_code)
 
     # user.txt, "Accounts": /user/accounts/, without the <country>/<year>/ prefix.
-    # MOCK ONLY: the documented filter ``year`` isn't applied, but silently ignored.
+    # MOCK ONLY: the documented filter ``year`` isn't applied.
     @app.get(f"{API_PREFIX}/user/accounts/")
     async def list_accounts(request: Request) -> Response:  # pyright: ignore[reportUnusedFunction]
-        return _page(request, state.accounts)
+        return _selected_page(request, state.accounts, Selection())
 
     # user.txt, "Accounts": /user/accounts/{id}/.
     @app.get(f"{API_PREFIX}/user/accounts/{{id}}/")
@@ -422,15 +421,15 @@ def _add_configuration_list(app: FastAPI, state: MockState, path: str, model: st
     docs/bookamat-api/configuration.md, "Default ordering": the data is written in each
     list's default order.
 
-    MOCK ONLY: the filters and ``ordering`` those pages document aren't applied, but
-    silently ignored.
+    MOCK ONLY: the filters and ``ordering`` those pages document aren't applied.
     """
 
     @app.get(f"{API_PREFIX}/{{country}}/{{year}}/{path}")
     async def list_configuration(  # pyright: ignore[reportUnusedFunction]
         request: Request, country: str, year: int
     ) -> Response:
-        return _page(request, state.configuration_list(country, year, path))
+        configuration = state.configuration_list(country, year, path)
+        return _selected_page(request, configuration, Selection())
 
     @app.get(f"{API_PREFIX}/{{country}}/{{year}}/{path}{{id}}/")
     async def get_configuration(  # pyright: ignore[reportUnusedFunction]
@@ -523,7 +522,8 @@ def _selected_page(request: Request, items: list[dict[str, Any]], selection: Sel
 
     basics.txt, "Filter, Sortierung".
 
-    MOCK ONLY: ``501`` for a filter or ordering the mock doesn't apply.
+    MOCK ONLY: ``501`` for a filter or ordering the mock doesn't apply, and for an id that
+    isn't a number.
     """
     try:
         selected = select(items, request.query_params, selection)

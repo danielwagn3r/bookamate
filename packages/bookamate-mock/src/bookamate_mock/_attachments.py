@@ -28,13 +28,13 @@ def download(attachment: dict[str, Any]) -> dict[str, Any]:
 
 # attachments_bookings.txt, "Filter" and "Sortierung", its default ``id`` included.
 BOOKING_ATTACHMENTS = Selection(
-    filters={"booking": by_id("booking")},
+    id_filters={"booking": by_id("booking")},
     ordering=("id", "booking", "name", "size"),
     default=("id",),
 )
 # attachments_inventories.txt, "Filter" and "Sortierung", its default ``id`` included.
 INVENTORY_ATTACHMENTS = Selection(
-    filters={"inventory": by_id("inventory")},
+    id_filters={"inventory": by_id("inventory")},
     ordering=("id", "inventory", "name", "size"),
     default=("id",),
 )

@@ -110,9 +110,11 @@ INVENTORIES = Selection(
         "title_contains": title_contains,
         "date_purchase_from": lambda item, value: item["date_purchase"] >= value,
         "date_purchase_until": lambda item, value: item["date_purchase"] <= value,
-        "costaccount": lambda item, value: item["costaccount"]["id"] == int(value),
-        "tag": has_tag,
         "has_attachments": has_attachments,
+    },
+    id_filters={
+        "costaccount": lambda item, id: item["costaccount"]["id"] == id,
+        "tag": has_tag,
     },
     ordering=("id", "title", "date_purchase", "date_commissioning", "date_disposal"),
     default=("-date_purchase",),
@@ -120,7 +122,7 @@ INVENTORIES = Selection(
 
 # tags_inventories.txt, "Filter" and "Sortierung", its default ``id`` included.
 INVENTORY_TAGS = Selection(
-    filters={"inventory": by_id("inventory"), "tag": by_id("tag")},
+    id_filters={"inventory": by_id("inventory"), "tag": by_id("tag")},
     ordering=("id", "inventory", "tag", "name"),
     default=("id",),
 )
