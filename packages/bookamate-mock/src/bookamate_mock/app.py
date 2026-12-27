@@ -1,9 +1,19 @@
 """The mock's FastAPI app.
 
 Responses follow the upstream bookamat docs (``docs/bookamat-api/upstream/latest/``) and
-the deviations in ``docs/bookamat-api/<resource>.md``, never the client's code.
-Anything not mocked answers ``501 Not Implemented``, so a test fails loudly
-instead of getting an invented answer.
+our notes on the live API (``docs/bookamat-api/<resource>.md``), nothing else (ADR 0002).
+Every behaviour says where it comes from, in one of four forms:
+
+- ``basics.txt, "Pagination"``: the upstream page and its section.
+- ``docs/bookamat-api/basics.md, "Unknown ids"``: our notes and the start of the heading,
+  for what the live API shows where upstream differs or says nothing.
+- ``ASSUMPTION (basics.txt, "Pagination"): …``: neither says; the place that leaves it
+  open, then what the mock assumes.
+- ``MOCK ONLY: …``: not bookamat's behaviour, but the mock's own.
+
+MOCK ONLY: anything not mocked answers ``501 Not Implemented``, so a test fails loudly
+instead of getting an invented answer. The exception: the Accounts and the configuration
+lists ignore filters and ``ordering`` (``list_accounts``, ``_add_configuration_list``).
 """
 
 import asyncio
@@ -25,15 +35,18 @@ from bookamate_mock._configuration import CONFIGURATION_MODELS, initial_configur
 from bookamate_mock._inventories import INVENTORIES, INVENTORY_TAGS, initial_inventories
 from bookamate_mock._select import NotMocked, Selection, assignments, select
 
+# basics.txt, "Prefixes": ``/api/<api-version>/``, then ``<country>/<year>/``.
 API_PREFIX = "/api/v1"
 
-# basics.html, "Authentifizierung": "Authorization: ApiKey username:apikey".
-# Any non-empty username and key are accepted; the data is synthetic.
+# basics.txt, "Authentifizierung": "Authorization: ApiKey username:apikey".
+# MOCK ONLY: any non-empty username and key are accepted; the data is synthetic. The
+# documented ``SourceApiKey`` scheme isn't mocked and answers as a missing header.
 _API_KEY_AUTH = re.compile(r"ApiKey [^\s:]+:\S+")
 
 
-# user.html, "Accounts": the upstream example's shape, newest year first, with
-# synthetic ids and years.
+# user.txt, "Accounts": the upstream example's shape and order, with synthetic ids and
+# years.
+# ASSUMPTION (user.txt, "Accounts"): newest year first, as in the example; no order is given.
 _ACCOUNTS: list[dict[str, Any]] = [
     {"id": 100, "country": "Österreich", "year": 2026, "url": "/at/2026/"},
     {"id": 101, "country": "Österreich", "year": 2025, "url": "/at/2025/"},
@@ -42,20 +55,21 @@ _ACCOUNTS: list[dict[str, Any]] = [
 
 
 # basics.txt, "Parallele Requests": one request per user at a time; a parallel one gets
-# 429, a Retry-After header and this body. The docs give no Retry-After value;
-# 1 second is an assumption.
+# 429, a Retry-After header and this body.
+# ASSUMPTION (basics.txt, "Parallele Requests"): Retry-After is 1 second; no value is given.
 _PARALLEL = (
     "Parallel requests are not allowed. Please wait for the response of your previous request."
 )
 _PARALLEL_RETRY_AFTER = "1"
 
 
-# basics.txt, "Authentifizierung": only active, paid packages "ab 2015" are accessible.
+# docs/bookamat-api/basics.md, "Packages without access": upstream named packages "ab 2015"
+# until 2026-12-21.
+# ASSUMPTION (basics.txt, "Authentifizierung"): 2015 is still the first year offered.
 _FIRST_YEAR = 2015
 
 
-# docs/bookamat-api/bookings.md, "Pagination": 10 results per page without ``limit``;
-# basics.txt, "Pagination": ``limit`` at most 100.
+# basics.txt, "Pagination": 10 results per page without ``limit``, which is at most 100.
 _PAGE_SIZE = 10
 _MAX_PAGE_SIZE = 100
 
@@ -92,7 +106,10 @@ def _in_package[T](store: dict[str, T], country: str, year: int) -> T:
 
 
 class MockState:
-    """In-memory state of the mocked resources, reset before each test."""
+    """In-memory state of the mocked resources, reset before each test.
+
+    MOCK ONLY: the request log and the queued errors and delays are test controls.
+    """
 
     def __init__(self) -> None:
         self.requests: list[LoggedRequest] = []
@@ -109,21 +126,22 @@ class MockState:
         """Return every mocked resource to its initial data.
 
         Waits up to ``wait`` seconds for requests still in flight, e.g. one whose
-        client gave up on a delayed answer, so they don't count as parallel to the
+        sender gave up on a delayed answer, so they don't count as parallel to the
         next test's requests.
         """
         deadline = time.monotonic() + wait
         while self.in_flight and time.monotonic() < deadline:
             time.sleep(0.01)
         self.accounts = [dict(account) for account in _ACCOUNTS]
-        # Every status in one list per package, as bookamat keeps them; the lists
-        # select by status. Only /at/2026/ has bookings.
+        # Every status in one list per package, since bookings.txt, "Buchung Detail",
+        # reads a booking of any status; the lists select by status.
+        # MOCK ONLY: only /at/2026/ has bookings and inventories.
         self.bookings = {account["url"]: [] for account in _ACCOUNTS}
         self.bookings["/at/2026/"] = initial_bookings()
         self.inventories = {account["url"]: [] for account in _ACCOUNTS}
         self.inventories["/at/2026/"] = initial_inventories()
-        # Settings, exemptions, predefined lists and preferences: the same in every
-        # package.
+        # Settings, exemptions, predefined lists and preferences.
+        # MOCK ONLY: the same in every package.
         self.configuration = {
             account["url"]: initial_configuration(account["id"]) for account in _ACCOUNTS
         }
@@ -134,7 +152,7 @@ class MockState:
     def fail_next(
         self, status_code: int, body: dict[str, Any] | str, headers: dict[str, str] | None = None
     ) -> None:
-        """Answer the next authenticated API request with this error instead.
+        """MOCK ONLY: answer the next authenticated API request with this error instead.
 
         For errors the mock can't produce on its own (a reached limit, a server
         error). Each call queues one error, answered in order, one per request.
@@ -146,7 +164,7 @@ class MockState:
         self.errors.append(response(body, status_code=status_code, headers=headers))
 
     def delay_next(self, seconds: float) -> None:
-        """Hold the answer to the next authenticated API request for ``seconds``.
+        """MOCK ONLY: hold the answer to the next authenticated API request for ``seconds``.
 
         The request counts as in flight meanwhile, so another request of the same
         user answers ``429`` (basics.txt, "Parallele Requests"). Each call queues one
@@ -178,8 +196,10 @@ class MockState:
 
         docs/bookamat-api/basics.md, "Packages without access": a year bookamat
         offers answers ``403`` "No active package.", any other year ``404`` "Not found.".
-        Assumption: bookamat offers the years from 2015 to the newest Account's;
-        the live checks don't show where the offered years end.
+
+        ASSUMPTION (docs/bookamat-api/basics.md, "Packages without access"): the offered
+        years run from 2015 to the newest Account's, for any country, and every resource
+        answers as ``user/settings/`` does; the notes leave both open.
         """
         newest = max((account["year"] for account in self.accounts), default=_FIRST_YEAR)
         if _FIRST_YEAR <= year <= newest:
@@ -188,16 +208,17 @@ class MockState:
 
 
 def _page(request: Request, results: list[dict[str, Any]]) -> Response:
-    """One page of a list (basics.txt, "Pagination"; bookings.md, "Pagination").
+    """One page of a list.
 
-    As bookamat answers, by Django REST Framework's ``PageNumberPagination``: ``page``
-    numbers pages from 1, ``next`` and ``previous`` are absolute URLs, and a link to
-    page 1 leaves ``page`` out.
+    basics.txt, "Pagination": ``count``, ``next``, ``previous`` and the results;
+    ``page`` numbers pages from 1. docs/bookamat-api/bookings.md, "Pagination":
+    ``next`` and ``previous`` are absolute URLs, and a link to page 1 leaves ``page``
+    out, as Django REST Framework (DRF) does.
 
-    Assumptions, not seen live: a ``limit`` above 100 is cut to 100, an invalid one
-    gives the default size; other query parameters (``limit``, filters) are kept in
-    the links; a page past the end, or one that isn't a number from 1, answers
-    ``404`` "Invalid page." (DRF's answers).
+    ASSUMPTION (basics.txt, "Pagination"): as DRF answers, a ``limit`` above 100 is cut
+    to 100 and an invalid one gives the default size; other query parameters
+    (``limit``, filters) are kept in the links; a page past the end, or one that isn't
+    a number from 1, answers ``404`` "Invalid page.".
     """
     size = _int_or_none(request.query_params.get("limit"))
     size = _PAGE_SIZE if size is None or size < 1 else min(size, _MAX_PAGE_SIZE)
@@ -217,7 +238,10 @@ def _page(request: Request, results: list[dict[str, Any]]) -> Response:
 
 
 def _page_link(request: Request, number: int) -> str:
-    """The request's absolute URL for page ``number``, without ``page`` for page 1."""
+    """The request's absolute URL for page ``number``, without ``page`` for page 1.
+
+    docs/bookamat-api/bookings.md, "Pagination".
+    """
     if number == 1:
         return str(request.url.remove_query_params("page"))
     return str(request.url.include_query_params(page=number))
@@ -231,7 +255,14 @@ def _int_or_none(value: str | None) -> int | None:
 
 
 def create_app() -> FastAPI:
-    """Build a fresh mock app with its own state."""
+    """Build a fresh mock app with its own state.
+
+    MOCK ONLY: FastAPI's own pages, ``/docs`` and ``/openapi.json``.
+
+    MOCK ONLY: a path without its trailing slash redirects with FastAPI's ``307`` and an
+    absolute ``Location``, where bookamat answers ``301`` and a path
+    (docs/bookamat-api/basics.md, "URLs without the trailing slash").
+    """
     app = FastAPI(title="bookamate-mock", docs_url="/docs", redoc_url=None)
     state = MockState()
     app.state.mock = state
@@ -242,7 +273,10 @@ def create_app() -> FastAPI:
     async def one_request_per_user(  # pyright: ignore[reportUnusedFunction]
         request: Request, call_next: Callable[[Request], Awaitable[Response]]
     ) -> Response:
-        """Log the request, enforce "Parallele Requests", serve queued delays and errors."""
+        """Log the request, refuse a parallel one, serve queued delays and errors.
+
+        basics.txt, "Parallele Requests".
+        """
         if not request.url.path.startswith(API_PREFIX):
             return await call_next(request)
         user = request.headers["authorization"]
@@ -276,15 +310,18 @@ def create_app() -> FastAPI:
         if request.url.path.startswith(API_PREFIX) and not _API_KEY_AUTH.fullmatch(
             request.headers.get("authorization", "")
         ):
-            # A missing and a non-ApiKey header alike (docs/bookamat-api/basics.md,
-            # "Rejected credentials").
-            # A wrong key can't occur here: the mock accepts any credentials.
+            # basics.txt, "Fehlermeldungen": 403 for missing or wrong credentials.
+            # docs/bookamat-api/basics.md, "Rejected credentials": this body, for a
+            # missing and a non-ApiKey header alike. A wrong key can't occur here.
             return JSONResponse(
                 {"detail": "Authentication credentials were not provided."}, status_code=403
             )
         return await call_next(request)
 
-    # Replace FastAPI's 422 with bookamat's documented 400 and field-keyed body.
+    # basics.txt, "Fehlermeldungen": 400 with a body keyed by field name, or by
+    # "non_field_errors", instead of FastAPI's 422.
+    # ASSUMPTION (basics.txt, "URLs"): an id or year in the URL that isn't a number answers
+    # so too, with FastAPI's message; the docs give no answer for it.
     @app.exception_handler(RequestValidationError)
     async def validation_error(  # pyright: ignore[reportUnusedFunction]
         request: Request, exc: RequestValidationError
@@ -300,18 +337,22 @@ def create_app() -> FastAPI:
     async def no_package(  # pyright: ignore[reportUnusedFunction]
         request: Request, exc: NoPackage
     ) -> Response:
+        # docs/bookamat-api/basics.md, "Packages without access".
         return state.no_package(exc.year)
 
     @app.exception_handler(StarletteHTTPException)
     async def http_error(  # pyright: ignore[reportUnusedFunction]
         request: Request, exc: StarletteHTTPException
     ) -> JSONResponse:
-        # 405: a method the mock doesn't serve on a path it serves with another.
+        # MOCK ONLY: 501 for an unknown URL, where bookamat answers 404, and for a method
+        # the mock doesn't serve, where it answers 405 (basics.txt, "Fehlermeldungen") or
+        # supports it.
         if exc.status_code in (404, 405) and request.url.path.startswith(API_PREFIX):
             return _not_mocked(request)
         return JSONResponse({"detail": exc.detail}, status_code=exc.status_code)
 
-    # user.html, "Accounts": the one endpoint without the <country>/<year>/ prefix.
+    # user.txt, "Accounts": /user/accounts/, without the <country>/<year>/ prefix.
+    # MOCK ONLY: the documented filter ``year`` isn't applied, but silently ignored.
     @app.get(f"{API_PREFIX}/user/accounts/")
     async def list_accounts(request: Request) -> Response:  # pyright: ignore[reportUnusedFunction]
         return _page(request, state.accounts)
@@ -321,22 +362,28 @@ def create_app() -> FastAPI:
     async def get_account(id: int) -> Response:  # pyright: ignore[reportUnusedFunction]
         return _detail(state.accounts, id, "Account")
 
-    # Settings and exemptions (user.txt), the predefined lists (configuration.txt) and the
-    # preferences (one upstream page each): a list and a detail URL per path.
+    # A list and a detail URL per path: user.txt, "Grundeinstellungen" and "Freibeträge";
+    # configuration.txt; and one page per preference (_configuration.py names them).
     for path, model in CONFIGURATION_MODELS.items():
         _add_configuration_list(app, state, path, model)
 
-    # bookings.txt: the four lists by status, all with the same filters and ordering.
+    # bookings.txt, "Liste der Buchungen", "Liste der offenen Buchungen", "Liste der
+    # gelöschten Buchungen" and "Liste der importierten Buchungen": all with the same
+    # filters and ordering.
     for kind, status in (("", "1"), ("open/", "2"), ("deleted/", "3"), ("imported/", "4")):
         _add_booking_list(app, state, kind, status)
 
-    # tags_bookings.txt and tags_inventories.txt: list and detail. Registered before
-    # /bookings/{id}/ and /inventories/{id}/, so "tags" isn't taken for an id.
+    # tags_bookings.txt, "Liste der Tags zu Buchungen" and "Buchungstag Detail", and
+    # tags_inventories.txt, "Liste der Tags zu Anlagen" and "Anlagentag Detail".
+    # Registered before /bookings/{id}/ and /inventories/{id}/, so "tags" isn't taken
+    # for an id.
     _add_tags(app, state, "bookings", "booking", BOOKING_TAGS, "BookingTag")
     _add_tags(app, state, "inventories", "inventory", INVENTORY_TAGS, "InventoryTag")
 
-    # attachments_bookings.txt and attachments_inventories.txt: list, detail and
-    # download. Registered before /bookings/{id}/ and /inventories/{id}/.
+    # attachments_bookings.txt, "Liste der Anhänge für Buchungen", "Buchungsanhang Detail"
+    # and "Buchungsanhang Download", and attachments_inventories.txt, "Liste der Anhänge
+    # für Anlagen", "Anlagenanhang Detail" and "Anlagenanhang Download". Registered before
+    # /bookings/{id}/ and /inventories/{id}/.
     _add_attachments(app, state, "bookings", "booking", "BookingAttachment", BOOKING_ATTACHMENTS)
     _add_attachments(
         app, state, "inventories", "inventory", "InventoryAttachment", INVENTORY_ATTACHMENTS
@@ -369,7 +416,15 @@ def create_app() -> FastAPI:
 
 
 def _add_configuration_list(app: FastAPI, state: MockState, path: str, model: str) -> None:
-    """Serve the list and detail URL of ``model``'s configuration list at ``path``."""
+    """Serve the list and detail URL of ``model``'s configuration list at ``path``.
+
+    basics.txt, "Liste/Detail": the detail URL is the list's plus the id.
+    docs/bookamat-api/configuration.md, "Default ordering": the data is written in each
+    list's default order.
+
+    MOCK ONLY: the filters and ``ordering`` those pages document aren't applied, but
+    silently ignored.
+    """
 
     @app.get(f"{API_PREFIX}/{{country}}/{{year}}/{path}")
     async def list_configuration(  # pyright: ignore[reportUnusedFunction]
@@ -464,7 +519,12 @@ def _add_booking_list(app: FastAPI, state: MockState, kind: str, status: str) ->
 
 
 def _selected_page(request: Request, items: list[dict[str, Any]], selection: Selection) -> Response:
-    """The page of the items the request's filters select, in its ordering."""
+    """The page of the items the request's filters select, in its ordering.
+
+    basics.txt, "Filter, Sortierung".
+
+    MOCK ONLY: ``501`` for a filter or ordering the mock doesn't apply.
+    """
     try:
         selected = select(items, request.query_params, selection)
     except NotMocked as error:
@@ -475,8 +535,10 @@ def _selected_page(request: Request, items: list[dict[str, Any]], selection: Sel
 def _detail(items: list[dict[str, Any]], id: int, model: str) -> Response:
     """One item by id, or for an unknown id a 404 naming the ``model``.
 
-    docs/bookamat-api/basics.md, "Unknown ids". Verified for ``Tag`` only; every other
-    model name is an assumption.
+    docs/bookamat-api/basics.md, "Unknown ids", verified for ``Tag``.
+
+    ASSUMPTION (docs/bookamat-api/basics.md, "Unknown ids"): the other model names, named
+    after the resource.
     """
     for item in items:
         if item["id"] == id:
@@ -485,6 +547,7 @@ def _detail(items: list[dict[str, Any]], id: int, model: str) -> Response:
 
 
 def _not_mocked(request: Request) -> JSONResponse:
+    """MOCK ONLY: the answer for what the mock doesn't serve."""
     return JSONResponse(
         {"detail": f"not mocked: {request.method} {request.url.path}"}, status_code=501
     )

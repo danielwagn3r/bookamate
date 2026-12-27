@@ -1,7 +1,7 @@
-"""Inventories (upstream ``inventories.txt``) and their tag assignments (``tags_inventories.txt``).
+"""Inventories (inventories.txt) and their tag assignments (tags_inventories.txt).
 
-Data follows the upstream examples, with synthetic years, in the formats
-docs/bookamat-api/inventories.md records: timestamps with microseconds, ``""`` for
+Data follows the upstream examples, with synthetic years, in the formats of
+docs/bookamat-api/inventories.md, "Field formats": timestamps with microseconds, ``""`` for
 unset strings.
 """
 
@@ -94,12 +94,17 @@ _INVENTORIES: list[dict[str, Any]] = [
 
 
 def initial_inventories() -> list[dict[str, Any]]:
-    """Fresh copies of the mock's inventories in ``/at/2026/``."""
+    """Fresh copies of the mock's inventories."""
     return copy.deepcopy(_INVENTORIES)
 
 
-# inventories.txt, "Filter": only those tests use; the rest answer 501. "Sortierung":
-# without ``ordering``, newest purchase first.
+# inventories.txt, "Filter".
+# MOCK ONLY: just the filters tests use; the rest answer 501.
+# ASSUMPTION (inventories.txt, "Filter"): ``date_purchase_from`` and ``date_purchase_until``
+# include their day.
+# inventories.txt, "Sortierung": without ``ordering``, newest purchase first.
+# ASSUMPTION (docs/bookamat-api/inventories.md, "Default ordering"): inventories bought on
+# the same day keep the data's order.
 INVENTORIES = Selection(
     filters={
         "title_contains": title_contains,

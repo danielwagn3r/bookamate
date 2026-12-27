@@ -1,9 +1,8 @@
-"""Bookings (upstream ``bookings.txt``) and their tag assignments (``tags_bookings.txt``).
+"""Bookings (bookings.txt) and their tag assignments (tags_bookings.txt).
 
-Data follows the upstream examples, with synthetic years and ids, in the formats
-docs/bookamat-api/bookings.md records: timestamps with microseconds, ``""`` for
-unset strings. Filters the mock doesn't apply answer ``501``, so a test can't rest
-on a filter that is silently ignored.
+Data follows the upstream examples, with synthetic years and ids, in the formats of
+docs/bookamat-api/bookings.md, "Field formats": timestamps with microseconds, ``""`` for
+unset strings.
 """
 
 from typing import Any
@@ -11,7 +10,8 @@ from typing import Any
 from bookamate_mock._select import Selection, by_id, has_attachments, has_tag, title_contains
 
 # bookings.txt, "Liste der Buchungen": the two examples, moved to 2026. The second
-# example's cost account has its own id here (upstream repeats 2369 with another name).
+# example's cost and purchase tax accounts have their own ids here (upstream repeats the
+# first example's with other names).
 _BOOKED: list[dict[str, Any]] = [
     {
         "id": 6782,
@@ -93,12 +93,14 @@ _BOOKED: list[dict[str, Any]] = [
 def _other_status(booking: dict[str, Any], id: int, status: str, **fields: Any) -> dict[str, Any]:
     """A booking of another status, made from an example.
 
-    Only status "1" has a document number (bookings.txt, "document_number").
+    Only status "1" has a document number (bookings.txt, "Felder").
     """
     return {**booking, "id": id, "status": status, "document_number": "", **fields}
 
 
-# bookings.md, "Field formats": as the live open, deleted and imported lists show them.
+# bookings.txt, "Liste der offenen Buchungen", "Liste der gelöschten Buchungen" and "Liste
+# der importierten Buchungen": the same fields as the booked list, without examples.
+# MOCK ONLY: these bookings are made up.
 _OTHERS: list[dict[str, Any]] = [
     _other_status(
         _BOOKED[0], 6790, "2", title="Reisekosten", date=None, costcentre=None, attachments=[]
@@ -121,8 +123,8 @@ _OTHERS: list[dict[str, Any]] = [
         date_delivery=None,
         vatin="",
         country="",
-        # bookings.md, "Imported bookings": not yet assigned, so no cost or purchase
-        # tax account and no group.
+        # bookings.txt, "Liste der importierten Buchungen": not yet assigned, so no cost
+        # or purchase tax account and no group.
         amounts=[
             {
                 **_BOOKED[1]["amounts"][0],
@@ -136,7 +138,7 @@ _OTHERS: list[dict[str, Any]] = [
 
 
 def initial_bookings() -> list[dict[str, Any]]:
-    """Fresh copies of the mock's bookings in ``/at/2026/``, every status."""
+    """Fresh copies of the mock's bookings, every status."""
     return [_copy(booking) for booking in [*_BOOKED, *_OTHERS]]
 
 
@@ -155,10 +157,14 @@ def _amounts(booking: dict[str, Any], field: str) -> set[Any]:
     return {value["id"] if isinstance(value, dict) else value for value in values}
 
 
-# bookings.txt, "Filter": only those tests use; the rest answer 501. "Sortierung":
-# without ``ordering``, by date, title and document number ("Belegnummer"), which
-# ``ordering`` doesn't take. The number is compared as text, "1-10" before "1-9"
-# (assumption).
+# bookings.txt, "Filter".
+# MOCK ONLY: just the filters tests use; the rest answer 501.
+# ASSUMPTION (bookings.txt, "Filter"): ``date_from`` and ``date_until`` include their day and
+# leave out bookings without a date, and one matching amount is enough for ``group`` and
+# ``costaccount``.
+# bookings.txt, "Sortierung": without ``ordering``, by date, title and document number
+# ("Belegnummer"), which ``ordering`` doesn't take.
+# ASSUMPTION (bookings.txt, "Sortierung"): the number is compared as text, "1-10" before "1-9".
 BOOKINGS = Selection(
     filters={
         "group": lambda booking, value: value in _amounts(booking, "group"),
