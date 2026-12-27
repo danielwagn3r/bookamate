@@ -52,8 +52,8 @@ No longer a deviation: since 2026-12-21, "Liste der importierten Buchungen" docu
 
 ### Imported bookings can't be changed
 
-- **Upstream before 2026-12-21:** changing an imported booking turns it into a regular or open booking, depending on whether the change sets a date.
-- **Upstream since 2026-12-21:** "Importierte Buchungen können nicht geändert werden". To book an import, add a new booking and optionally delete the import. The changelog doesn't name this change.
+- **Upstream since 2026-11-30:** "Importierte Buchungen (Status "4") können nicht mehr geändert werden, es wird der Statuscode 405 zurückgegeben" (`changelog.txt`; `bookings.txt`, "Buchung ändern"). To book an import, add a new booking and optionally delete the import.
+- **Until 2026-12-21**, `bookings.txt`, "Liste der importierten Buchungen", contradicted this: changing an imported booking turned it into a regular or open one. That remark is gone.
 - **Not verified live:** no write has been sent. `OPTIONS` on `/bookings/{id}/` lists `PUT` for any id, so it can't tell an imported booking apart.
 - **In the MCP server:** `list_bookings` and `get_booking` say of status `"4"` that it can't be changed, only booked by adding a new booking.
 
