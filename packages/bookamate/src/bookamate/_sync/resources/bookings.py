@@ -26,8 +26,8 @@ class Bookings(ReadableResource[Booking], ListPage, ItemPage):
 
     Every list takes the same filters (``BookingFilters``) and ``ordering``, by one
     or more fields, ascending. Without ``ordering``, bookamat orders by ``date``,
-    with no defined order among equal dates: pass ``ordering`` (e.g.
-    ``["date", "id"]``) when paging.
+    ``title`` and ``document_number``. Only booked bookings have a number, so others
+    can tie: pass ``ordering`` (e.g. ``["date", "id"]``) when paging.
 
     In the web UI, ``web_url()`` is the list of all months' bookings and
     ``item_web_url(id)`` a booking's edit page (docs/bookamat-api/web-ui.md).
