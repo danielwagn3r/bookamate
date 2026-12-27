@@ -5,6 +5,10 @@
 # Bumped by hand, since Dependabot can't track them:
 # - MCP_PUBLISHER_VERSION in .github/workflows/release.yml
 # - the MCP Registry's schema in scripts/schemas/, together with server.json's $schema
+#
+# Bumped by hand, since `lockfile-only` (below) leaves every pyproject.toml alone:
+# - uv_build's range, in the [build-system] of all three packages
+# - a range that excludes a new release, such as `mcp<3` in packages/bookamate-mcp
 version: 2
 updates:
   - package-ecosystem: github-actions
@@ -33,9 +37,10 @@ updates:
       interval: weekly
     cooldown:
       default-days: 7
-    # Updates uv.lock only, unless a range excludes the new release: by default Dependabot
-    # may also raise the lower bounds, which would shut out users of the packages for no need.
-    versioning-strategy: increase-if-necessary
+    # Updates uv.lock only: by default Dependabot also raises the lower bounds, which would
+    # shut out users of the packages for no need. `increase-if-necessary` has no effect for uv:
+    # https://github.com/dependabot/dependabot-core/issues/14908
+    versioning-strategy: lockfile-only
     commit-message:
       prefix: chore
       include: scope
