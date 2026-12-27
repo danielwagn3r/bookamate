@@ -2,6 +2,18 @@
 
 Every version of the upstream bookamat docs in `docs/bookamat-api/upstream/` (gitignored, one folder per version, `latest` points at the newest) gets an entry here, newest first. `scripts/fetch_api_docs.py` writes the entry when a fetch finds changes: the upstream changelog entries since the previous version, and the evidence from comparing the two folders, with a note for each changed page the changelog entries don't name by its title or file name. The first fetch on a machine without a mirror has nothing to compare with and adds no entry. Before committing, check the noted pages with `diff -r`, and update the [impact table](impact.md) as its "Rows come from" says: the table, not this log, tracks what the changes mean for our code and whether that is handled.
 
+## 2026-12-27T180738Z
+
+Compared with `2026-12-26T202452Z`.
+
+No upstream changelog entries newer than 2026-12-21.
+
+Evidence:
+
+- Added: `endpoints.json`
+
+Affects: nothing in current code. Upstream's pages are unchanged: the mirror now also keeps the methods and paths of the HTML's method badges, as `endpoints.json` (#115). Six paths' badges disagree with the `Allow` headers of the probe `live/2026-12-26T205308Z`: the list paths of cost centres and foreign business bases, and list and detail of cost accounts and purchase tax accounts. All are already known: `configuration.md`, reported in #32.
+
 ## 2026-12-26T202452Z
 
 Compared with `2026-11-30T160515Z`.
