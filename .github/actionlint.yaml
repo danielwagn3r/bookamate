@@ -1,0 +1,8 @@
+# actionlint 1.7.12 doesn't know GitHub's `$/…` references to the workflow's own
+# repository and commit, and reports each as malformed. Only those messages are
+# ignored; remove this file once actionlint supports the syntax.
+paths:
+  .github/workflows/release.yml:
+    ignore:
+      - '^reusable workflow call "\$/\.github/workflows/[^"]+" at "uses" is not following the format'
+      - '^specifying action "\$/\.github/actions/[^"]+" in invalid format because ref is missing'

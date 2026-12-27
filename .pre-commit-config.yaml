@@ -28,6 +28,13 @@ repos:
     hooks:
       - id: gitleaks
 
+  # The workflows' syntax and expressions, and with shellcheck installed (as on GitHub's
+  # runners) the shell in `run:` blocks. Ignored messages: .github/actionlint.yaml.
+  - repo: https://github.com/rhysd/actionlint
+    rev: v1.7.12
+    hooks:
+      - id: actionlint
+
   # bookamate-mcp's server.json against the MCP Registry's schema, offline. The copy is
   # https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json, the
   # $schema server.json names; replace both together.

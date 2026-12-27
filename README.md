@@ -87,7 +87,7 @@ Run from the repo root. Where a command needs an absolute path, replace `/path/t
 | Install the hooks | `uv run pre-commit install` | Once; the hooks then run on every commit |
 | Tests | `uv run pytest` | One package: `uv run pytest packages/bookamate` |
 | Lint and types | `uv run ruff check --fix && uv run ruff format && uv run pyright` | |
-| All hooks | `uv run pre-commit run --all-files` | ruff, pyright, markdownlint, gitleaks, zizmor, sync-client check, basic file checks. Tracked files only: `git add` new files first |
+| All hooks | `uv run pre-commit run --all-files` | ruff, pyright, markdownlint, gitleaks, zizmor, actionlint, sync-client check, basic file checks. Tracked files only: `git add` new files first |
 | Regenerate the sync client | `uv run python scripts/generate_sync.py` | After changing `_async/`; commit both together |
 | SonarQube analysis | `uv run pytest --cov --cov-report=xml && uv run --env-file .env pysonar` | Needs `SONAR_HOST_URL` and `SONAR_TOKEN` in `.env` |
 | Check the upstream docs for changes | `uv run python scripts/fetch_api_docs.py --dry-run` | Downloads and reports, writes nothing |
