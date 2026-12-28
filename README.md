@@ -2,7 +2,7 @@
 
 Python client (`bookamate`) and local MCP server (`bookamate-mcp`) for the [bookamat API](https://www.bookamat.com/dokumentation/api/v1/index.html), in one uv workspace. Unofficial; not affiliated with or endorsed by bookamat.
 
-> **Status:** read-only: bookings, inventories, attachments and configuration; no writes yet. Interfaces may change before 1.0.
+> **Status:** read-only: bookings, inventories, attachments, reports and configuration; no writes yet. Interfaces may change before 1.0.
 
 ## Packages
 
