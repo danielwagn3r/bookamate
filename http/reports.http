@@ -4,7 +4,8 @@
 # Needs a REST Client environment (live or mock) in your VS Code settings and the root .env:
 # README.md, "Credentials during development".
 #
-# "Expected" is what upstream documents, until a request has been checked live.
+# "Expected" is what upstream documents. Checked live on 2026-12-27, all as expected, but for
+# e1aCostcentre and e1aTag, which nobody has seen answer 200 yet.
 # Never commit an answer from live: it holds real figures.
 
 @username = {{$dotenv %username_key}}

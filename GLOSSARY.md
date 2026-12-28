@@ -38,6 +38,9 @@ _Avoid_: setting (that is the Grundeinstellung)
 **Predefined account**:
 A cost or purchase tax account bookamat offers in a package, under `/configuration/`, whether the user activated it or not (vordefiniertes Steuerkonto, Umsatzsteuerkonto). Activating one makes a Preference with its own id.
 
+**Report**:
+A tax return bookamat calculates from an Account's bookings: UVA (Umsatzsteuervoranmeldung), U1 (Umsatzsteuererklärung), ZM (Zusammenfassende Meldung) or E1a (Einkommensteuererklärung).
+
 **User Account**:
 The list of packages a user has access to, returned by /user/accounts/.
 
