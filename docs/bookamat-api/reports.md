@@ -19,8 +19,10 @@ Notes on the upstream page `upstream/latest/reports.txt` (Reports), new in the u
   - `?quarter=5`: `400`, `{"quarter": ["\"5\" is not a valid quarter (1-4)."]}`
   - `?costcentre=1&tag=1`: `400`, `{"costcentre": ["Use either costcentre or tag, not both."]}`, although neither exists.
   - `?costcentre=1`: `400`, `{"costcentre": ["Invalid pk \"1\" - object does not exist."]}`; the same for `tag`, and also for a tag that isn't a number (`?tag=<name>`).
-- **Verified:** 2026-12-27, run by the maintainer via the REST Client (`http/reports.http`), UVA and E1a of `/at/2026/`; name replaced.
-- **Open:** a `200` with a filter set, so `costcentre` and `tag` as integers aren't seen live; which cost centres and tags the filter accepts. Neither `reports.txt`, `cost_centres.txt`, `tags.txt` nor `basics.txt` says how to see it.
+  - `?costcentre=<id>`: `200`, `costcentre` the id as an integer, `tag` `null`. Before the maintainer ticked the cost centre's checkbox for use as a filter in the web UI (Einstellungen, Kostenstellen), the same id got the `400` for one that doesn't exist.
+  - `?tag=<id>`: `200`, `tag` the id as an integer, `costcentre` `null`. Tags need the same checkbox (Einstellungen, Tags).
+- **Verified:** 2026-12-27, run by the maintainer via the REST Client (`http/reports.http`), UVA and E1a of `/at/2026/`; name replaced. The `200` with a cost centre and with a tag: 2026-12-30, the same way; ids replaced.
+- **Open:** how to see over the API which cost centres and tags are activated. Neither `reports.txt`, `cost_centres.txt`, `tags.txt` nor `basics.txt` says so.
 
 ## Figures per year package
 
