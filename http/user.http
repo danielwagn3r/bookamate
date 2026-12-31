@@ -1,33 +1,36 @@
+# User: packages (Accounts) and Settings (upstream user.txt).
+# GET only, so every request here is safe against the live account.
+#
 # Needs a REST Client environment (live or mock) in your VS Code settings and the root .env:
 # README.md, "Credentials during development".
 
 @username = {{$dotenv %username_key}}
 @apikey = {{$dotenv %api_key_key}}
-@subdomain = {{$dotenv %subdomain_key}}
-@web_url = https://{{subdomain}}.bookamat.com/{{country}}/{{year}}
-@pkg = {{base_url}}/{{country}}/{{year}}
 
 
-### Annual packages: url prefix format, country, year type
+### Packages (Accounts)
+# Expected: 200; per package id and year (integers), country (string, its name: "Österreich")
+# and url (string, "/at/2026/").
+# Not documented: which order they come in.
+# user.txt, "Accounts"
 # @name userAccounts
 GET {{base_url}}/user/accounts/
 Authorization: ApiKey {{username}}:{{apikey}}
 Accept: application/json
 
-### Annual packages: url prefix format, country, year type
-# @name optionsUserAccounts
-OPTIONS {{base_url}}/user/accounts/
-Authorization: ApiKey {{username}}:{{apikey}}
-Accept: application/json
-
-### Basic settings: value types of group, accounting_method, default rates
+### Settings of one package
+# Expected: 200, one result:
+#   group                         "1" may deduct input tax, "2" may not
+#   purchasetax                   boolean
+#   purchasetax_range             "1" monthly, "2" quarterly
+#   ic_report_range               "1" monthly, "2" quarterly
+#   accounting_method             "cash" or "accrual"
+#   tax_percent                   "0.00", "10.00" or "20.00"
+#   deductibility_tax_percent     "0.00" to "100.00"
+#   deductibility_amount_percent  "0.00" to "100.00"
+# Not documented: whether purchasetax can differ from what group says.
+# user.txt, "Grundeinstellungen"
 # @name userSettings
-GET {{pkg}}/user/settings/
-Authorization: ApiKey {{username}}:{{apikey}}
-Accept: application/json
-
-### Basic settings: value types of group, accounting_method, default rates
-# @name optionsUserSettings
-OPTIONS {{pkg}}/user/settings/
+GET {{base_url}}/{{country}}/{{year}}/user/settings/
 Authorization: ApiKey {{username}}:{{apikey}}
 Accept: application/json

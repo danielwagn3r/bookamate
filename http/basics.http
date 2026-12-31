@@ -1,0 +1,42 @@
+# Basics: authentication, packages and ids (upstream basics.txt; our notes in
+# docs/bookamat-api/basics.md). GET only, so every request here is safe against the live account.
+#
+# Needs a REST Client environment (live or mock) in your VS Code settings and the root .env:
+# README.md, "Credentials during development".
+
+@username = {{$dotenv %username_key}}
+@apikey = {{$dotenv %api_key_key}}
+
+
+### Another scheme than ApiKey (a missing header answers the same)
+# Expected: 403, "detail": "Authentication credentials were not provided."
+# basics.md, "Rejected credentials: 403, not 401"
+# @name basicsOtherScheme
+GET {{base_url}}/user/accounts/
+Authorization: Bearer nobody:wrong
+Accept: application/json
+
+### Wrong username or API key
+# Expected: 403, "detail": "Invalid username or apikey." The mock accepts any key.
+# basics.md, "Rejected credentials: 403, not 401"
+# @name basicsWrongKey
+GET {{base_url}}/user/accounts/
+Authorization: ApiKey nobody:wrong
+Accept: application/json
+
+### A year without a package
+# Expected: 403, "detail": "No active package."
+# basics.md, "Packages without access: 403 or 404, not 401"
+# @name basicsNoPackage
+# @prompt no_package_year A year since 2015 without a package
+GET {{base_url}}/{{country}}/{{no_package_year}}/user/settings/
+Authorization: ApiKey {{username}}:{{apikey}}
+Accept: application/json
+
+### An id that doesn't exist
+# Expected: 404, "detail": "No Tag matches the given query."
+# basics.md, "Unknown ids: 404 naming the model"
+# @name basicsUnknownId
+GET {{base_url}}/{{country}}/{{year}}/preferences/tags/1/
+Authorization: ApiKey {{username}}:{{apikey}}
+Accept: application/json

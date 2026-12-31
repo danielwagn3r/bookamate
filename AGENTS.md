@@ -34,6 +34,14 @@ Before building against an endpoint or mocking it in `bookamate-mock`:
 1. Check the upstream docs for changes: `uv run python scripts/fetch_api_docs.py --dry-run`. It downloads and reports, writes nothing; run it yourself.
 2. Read the resource's upstream page, `docs/bookamat-api/upstream/latest/<page>.txt`, and our notes on it, `docs/bookamat-api/<resource>.md` (not every resource has one yet).
 3. Read how the live API answers the page's paths, in `docs/bookamat-api/live/latest/<page>/`: `reads.json` for what GET answers, `writes.json` before building a write (the write schemas from OPTIONS), `http.json` for statuses and headers. If it is missing, or an entry in `docs/bookamat-api/upstream-changes.md` newer than that folder names the page, ask the maintainer to probe it: `uv run --env-file .env python scripts/probe_api.py --dry-run --page <page>`. Never run `probe_api.py` yourself, `--dry-run` included: it calls the real account.
+4. Draft a few requests in `http/<page>.http` for the maintainer to run against live, before the mock and the code. Record what the answers show in our notes on the resource, without real values.
+
+The `.http` files are the maintainer's tool to check how the live API behaves, corner cases included, and what its data looks like: types, formats, value lists, empty values.
+
+- Keep each file compact: the normal call, and only the corner cases that matter for the client or that the upstream docs leave open. One request per question; no `OPTIONS`, which the probe covers.
+- Each request has a title, a `# @name` unique across the files, and a comment with the expected answer and its source, or "Not documented" and the question. Expected answers come from the upstream docs and our notes, never from the mock.
+- Only the maintainer runs them against live. To get an answer, ask for a request by its name.
+- Write requests go in a section headed "mock only".
 
 The web UI pages of every resource are in `docs/bookamat-api/web-ui.md` (ADR 0013).
 
@@ -57,6 +65,7 @@ Credentials live only in the root `.env`. Reference them by variable name (`uv r
 - If `_async/` changed: sync client regenerated and committed in the same commit.
 - If a model in `bookamate.models` changed or a resource was added: `uv run python scripts/check_models.py` reports no difference against the live probe, or each difference is a recorded Deviation in the resource's notes. Without probe output, say so and suggest the maintainer record one.
 - If the change departs from its issue while the PR is still open: amend the issue and say so in a comment. If it departs from a merged issue or an existing ADR: a new ADR in `docs/adr/` ("Departs from …"), linked from the PR.
+- If the change builds against an endpoint: the requests that checked it are in its page's `.http` file, with expected answers that match what live showed.
 - The work is committed on a feature branch, not on `main`.
 
 ## Branching: GitHub Flow
