@@ -346,6 +346,20 @@ def create_app() -> FastAPI:
         # docs/bookamat-api/basics.md, "Packages without access".
         return state.no_package(exc.year)
 
+    @app.exception_handler(InvalidParameter)
+    async def invalid_parameter(  # pyright: ignore[reportUnusedFunction]
+        request: Request, exc: InvalidParameter
+    ) -> JSONResponse:
+        # basics.txt, "Fehlermeldungen": 400, keyed by field.
+        return JSONResponse({exc.field: [exc.message]}, status_code=400)
+
+    @app.exception_handler(NotMocked)
+    async def parameter_not_mocked(  # pyright: ignore[reportUnusedFunction]
+        request: Request, exc: NotMocked
+    ) -> JSONResponse:
+        # MOCK ONLY: 501 for a query parameter, or a value of one, the mock doesn't apply.
+        return JSONResponse({"detail": f"not mocked: {exc}"}, status_code=501)
+
     @app.exception_handler(StarletteHTTPException)
     async def http_error(  # pyright: ignore[reportUnusedFunction]
         request: Request, exc: StarletteHTTPException
@@ -445,15 +459,10 @@ def _add_report(app: FastAPI, state: MockState, name: str) -> None:
         costcentres = state.configuration_list(country, year, "preferences/costcentres/")
         tags = state.configuration_list(country, year, "preferences/tags/")
         params = request.query_params
-        try:
-            if name == "e1a":
-                ids = [item["id"] for item in costcentres], [item["id"] for item in tags]
-                return JSONResponse(e1a(year, params, *ids))
-            return JSONResponse({"uva": uva, "u1": u1, "zm": zm}[name](year, params))
-        except InvalidParameter as error:
-            return JSONResponse({error.field: [error.message]}, status_code=400)
-        except NotMocked as error:
-            return JSONResponse({"detail": f"not mocked: {error}"}, status_code=501)
+        if name == "e1a":
+            ids = [item["id"] for item in costcentres], [item["id"] for item in tags]
+            return JSONResponse(e1a(year, params, *ids))
+        return JSONResponse({"uva": uva, "u1": u1, "zm": zm}[name](year, params))
 
 
 def _add_configuration_list(app: FastAPI, state: MockState, path: str, model: str) -> None:
@@ -564,16 +573,12 @@ def _selected_page(request: Request, items: list[dict[str, Any]], selection: Sel
 
     basics.txt, "Filter, Sortierung".
 
+    docs/bookamat-api/bookings.md, "Invalid filter values": ``400`` for a date that isn't one.
+
     MOCK ONLY: ``501`` for a filter or ordering the mock doesn't apply, and for an id that
     isn't a number.
     """
-    try:
-        selected = select(items, request.query_params, selection)
-    except InvalidParameter as error:
-        return JSONResponse({error.field: [error.message]}, status_code=400)
-    except NotMocked as error:
-        return JSONResponse({"detail": f"not mocked: {error}"}, status_code=501)
-    return _page(request, selected)
+    return _page(request, select(items, request.query_params, selection))
 
 
 def _detail(items: list[dict[str, Any]], id: int, model: str) -> Response:

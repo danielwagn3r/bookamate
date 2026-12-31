@@ -154,7 +154,7 @@ def test_filters_select_bookings(
 
 @pytest.mark.parametrize("path", ["bookings/", "bookings/open/"])
 @pytest.mark.parametrize("field", ["date_from", "date_until"])
-@pytest.mark.parametrize("value", ["abc", "2026-02-30"])
+@pytest.mark.parametrize("value", ["abc", "2026-02-30", "2026-1-5", "20260105"])
 def test_a_date_filter_refuses_what_isnt_a_date(
     bookamate_mock: MockServer, path: str, field: str, value: str
 ) -> None:
@@ -171,6 +171,15 @@ def test_a_date_filter_refuses_what_isnt_a_date_on_an_empty_list(
     bookamate_mock.state.package("bookings", "at", 2026).clear()
 
     assert get(bookamate_mock, "bookings/?date_from=abc").status_code == 400
+
+
+@pytest.mark.parametrize("unsupported", ["vatin_contains=DE", "ordering=-date", "tag=abc"])
+def test_what_isnt_mocked_answers_501_even_beside_an_invalid_date(
+    bookamate_mock: MockServer, unsupported: str
+) -> None:
+    response = get(bookamate_mock, f"bookings/?date_from=abc&{unsupported}")
+
+    assert response.status_code == 501
 
 
 def test_a_filter_the_mock_doesnt_apply_answers_501(bookamate_mock: MockServer) -> None:

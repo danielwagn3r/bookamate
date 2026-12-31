@@ -9,13 +9,16 @@ separated by commas. What each list takes is on its own page, under "Filter" and
 
 MOCK ONLY: a filter or an ordering the mock doesn't apply, a descending one included,
 answers ``501``, so a test can't rest on one that is silently ignored. So does a value
-that should be an id but isn't a number. A date that isn't one answers ``400``, as live.
+that should be an id but isn't a number.
+
+docs/bookamat-api/bookings.md, "Invalid filter values": a date that isn't one answers
+``400``.
 """
 
 import dataclasses
 from collections.abc import Callable, Mapping
 from dataclasses import dataclass
-from datetime import date, datetime
+from datetime import date
 from typing import Any
 
 type Filter = Callable[[dict[str, Any], str], bool]
@@ -134,26 +137,32 @@ def select(
         NotMocked: For a filter or ordering field the mock doesn't apply, or an id that
             isn't a number.
     """
-    selected = items
-    for name, value in query.items():
-        if name in PAGING or name == "ordering":
-            continue
-        if name in selection.id_filters:
-            id = _id(name, value)
-            selected = [item for item in selected if selection.id_filters[name](item, id)]
-        elif name in selection.date_filters:
-            day = _date(name, value)
-            selected = [item for item in selected if selection.date_filters[name](item, day)]
-        elif name in selection.filters:
-            selected = [item for item in selected if selection.filters[name](item, value)]
-        else:
+    order = tuple(query["ordering"].split(",")) if "ordering" in query else selection.default
+    given = {name: value for name, value in query.items() if name not in {*PAGING, "ordering"}}
+    # What isn't mocked first, so that it answers 501 beside an invalid date too.
+    mocked = {*selection.filters, *selection.id_filters, *selection.date_filters}
+    for name in given:
+        if name not in mocked:
             raise NotMocked(f"filter {name}")
-    order = selection.default
     if "ordering" in query:
-        order = tuple(query["ordering"].split(","))
         for field in order:
             if field not in selection.ordering:
                 raise NotMocked(f"ordering {field}")
+    ids = {name: _id(name, given[name]) for name in given if name in selection.id_filters}
+    days = {name: _date(name, given[name]) for name in given if name in selection.date_filters}
+
+    def passes(item: dict[str, Any]) -> bool:
+        return (
+            all(selection.id_filters[name](item, id) for name, id in ids.items())
+            and all(selection.date_filters[name](item, day) for name, day in days.items())
+            and all(
+                applies(item, given[name])
+                for name, applies in selection.filters.items()
+                if name in given
+            )
+        )
+
+    selected = [item for item in items if passes(item)]
     # Sorting is stable: the last field first leaves the first one deciding.
     for field in reversed(order):
         name = field.removeprefix("-")
@@ -188,9 +197,13 @@ def _date(name: str, value: str) -> date:
         InvalidParameter: If it isn't a date.
     """
     try:
-        return datetime.strptime(value, "%Y-%m-%d").date()
+        day = date.fromisoformat(value)
     except ValueError:
-        raise InvalidParameter(name, "Enter a valid date.") from None
+        day = None
+    # fromisoformat() also takes other ISO 8601 forms, e.g. 20260105.
+    if day is None or day.isoformat() != value:
+        raise InvalidParameter(name, "Enter a valid date.")
+    return day
 
 
 def _sortable(value: Any) -> tuple[bool, Any]:
