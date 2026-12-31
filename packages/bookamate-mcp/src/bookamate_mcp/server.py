@@ -120,6 +120,7 @@ mcp = MCPServer(
     version=version("bookamate-mcp"),
     instructions=INSTRUCTIONS,
     lifespan=session_scope,
+    subscriptions=False,  # it never sends change notifications, so it announces none
 )
 
 SessionContext = Context[Session, Any]
