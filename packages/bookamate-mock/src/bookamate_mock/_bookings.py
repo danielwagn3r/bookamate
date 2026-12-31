@@ -7,7 +7,15 @@ unset strings.
 
 from typing import Any
 
-from bookamate_mock._select import Selection, by_id, has_attachments, has_tag, title_contains
+from bookamate_mock._select import (
+    Selection,
+    by_id,
+    date_from,
+    date_until,
+    has_attachments,
+    has_tag,
+    title_contains,
+)
 
 # bookings.txt, "Liste der Buchungen": the two examples, moved to 2026. The second
 # example's cost and purchase tax accounts have their own ids here (upstream repeats the
@@ -159,8 +167,7 @@ def _amounts(booking: dict[str, Any], field: str) -> set[Any]:
 
 # bookings.txt, "Filter".
 # MOCK ONLY: just the filters tests use; the rest answer 501.
-# ASSUMPTION (bookings.txt, "Filter"): ``date_from`` and ``date_until`` include their day and
-# leave out bookings without a date, and one matching amount is enough for ``group`` and
+# ASSUMPTION (bookings.txt, "Filter"): one matching amount is enough for ``group`` and
 # ``costaccount``.
 # bookings.txt, "Sortierung": without ``ordering``, by date, title and document number
 # ("Belegnummer"), which ``ordering`` doesn't take.
@@ -169,18 +176,13 @@ BOOKINGS = Selection(
     filters={
         "group": lambda booking, value: value in _amounts(booking, "group"),
         "title_contains": title_contains,
-        "date_from": lambda booking, value: (
-            booking["date"] is not None and booking["date"] >= value
-        ),
-        "date_until": lambda booking, value: (
-            booking["date"] is not None and booking["date"] <= value
-        ),
         "has_attachments": has_attachments,
     },
     id_filters={
         "costaccount": lambda booking, id: id in _amounts(booking, "costaccount"),
         "tag": has_tag,
     },
+    date_filters={"date_from": date_from("date"), "date_until": date_until("date")},
     ordering=("id", "title", "date", "date_invoice", "date_delivery", "create_date", "update_date"),
     default=("date", "title", "document_number"),
 )

@@ -8,7 +8,15 @@ unset strings.
 import copy
 from typing import Any
 
-from bookamate_mock._select import Selection, by_id, has_attachments, has_tag, title_contains
+from bookamate_mock._select import (
+    Selection,
+    by_id,
+    date_from,
+    date_until,
+    has_attachments,
+    has_tag,
+    title_contains,
+)
 
 # inventories.txt, "Liste der Anlagen": the two examples, moved from 2015 to 2026.
 # Upstream's create and update dates lack the "T" in two places; written as the
@@ -100,21 +108,21 @@ def initial_inventories() -> list[dict[str, Any]]:
 
 # inventories.txt, "Filter".
 # MOCK ONLY: just the filters tests use; the rest answer 501.
-# ASSUMPTION (inventories.txt, "Filter"): ``date_purchase_from`` and ``date_purchase_until``
-# include their day.
 # inventories.txt, "Sortierung": without ``ordering``, newest purchase first.
 # ASSUMPTION (docs/bookamat-api/inventories.md, "Default ordering"): inventories bought on
 # the same day keep the data's order.
 INVENTORIES = Selection(
     filters={
         "title_contains": title_contains,
-        "date_purchase_from": lambda item, value: item["date_purchase"] >= value,
-        "date_purchase_until": lambda item, value: item["date_purchase"] <= value,
         "has_attachments": has_attachments,
     },
     id_filters={
         "costaccount": lambda item, id: item["costaccount"]["id"] == id,
         "tag": has_tag,
+    },
+    date_filters={
+        "date_purchase_from": date_from("date_purchase"),
+        "date_purchase_until": date_until("date_purchase"),
     },
     ordering=("id", "title", "date_purchase", "date_commissioning", "date_disposal"),
     default=("-date_purchase",),

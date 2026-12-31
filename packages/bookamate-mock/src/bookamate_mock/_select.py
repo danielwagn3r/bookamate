@@ -10,11 +10,15 @@ separated by commas. What each list takes is on its own page, under "Filter" and
 MOCK ONLY: a filter or an ordering the mock doesn't apply, a descending one included,
 answers ``501``, so a test can't rest on one that is silently ignored. So does a value
 that should be an id but isn't a number.
+
+docs/bookamat-api/bookings.md, "Invalid filter values": a date that isn't one answers
+``400``.
 """
 
 import dataclasses
 from collections.abc import Callable, Mapping
 from dataclasses import dataclass
+from datetime import date
 from typing import Any
 
 type Filter = Callable[[dict[str, Any], str], bool]
@@ -22,6 +26,9 @@ type Filter = Callable[[dict[str, Any], str], bool]
 
 type IdFilter = Callable[[dict[str, Any], int], bool]
 """Whether an item passes a filter with the id the query gives."""
+
+type DateFilter = Callable[[dict[str, Any], date], bool]
+"""Whether an item passes a filter with the date the query gives."""
 
 # basics.txt, "Pagination".
 PAGING = frozenset({"limit", "page"})
@@ -35,6 +42,10 @@ class Selection:
     """The filters the mock applies, by query parameter."""
     id_filters: Mapping[str, IdFilter] = dataclasses.field(default_factory=dict[str, IdFilter])
     """The same, for filters whose value is an id."""
+    date_filters: Mapping[str, DateFilter] = dataclasses.field(
+        default_factory=dict[str, DateFilter]
+    )
+    """The same, for filters whose value is a date."""
     ordering: tuple[str, ...] = ()
     """The fields ``ordering`` takes (each page's "Sortierung"), ascending only."""
     default: tuple[str, ...] = ()
@@ -47,9 +58,32 @@ class NotMocked(Exception):
     """A query parameter, or a value of one, that the mock doesn't apply."""
 
 
+class InvalidParameter(Exception):
+    """A query parameter bookamat refuses, with its message for the field."""
+
+    def __init__(self, field: str, message: str) -> None:
+        super().__init__(field, message)
+        self.field = field
+        self.message = message
+
+
 def by_id(field: str) -> IdFilter:
     """A filter on an id field, e.g. ``booking=6782`` (attachments_bookings.txt, "Filter")."""
     return lambda item, id: item[field] == id
+
+
+def date_from(field: str) -> DateFilter:
+    """The item's date ``field`` is this day or later.
+
+    ASSUMPTION (bookings.txt, "Filter", and inventories.txt, "Filter"): the day itself is
+    included, and an item without the date is left out.
+    """
+    return lambda item, day: item[field] is not None and date.fromisoformat(item[field]) >= day
+
+
+def date_until(field: str) -> DateFilter:
+    """The item's date ``field`` is this day or earlier; otherwise as ``date_from``."""
+    return lambda item, day: item[field] is not None and date.fromisoformat(item[field]) <= day
 
 
 def title_contains(item: dict[str, Any], value: str) -> bool:
@@ -99,26 +133,36 @@ def select(
     """The items ``query``'s filters select, in its ``ordering``.
 
     Raises:
+        InvalidParameter: For a date that isn't one.
         NotMocked: For a filter or ordering field the mock doesn't apply, or an id that
             isn't a number.
     """
-    selected = items
-    for name, value in query.items():
-        if name in PAGING or name == "ordering":
-            continue
-        if name in selection.id_filters:
-            id = _id(name, value)
-            selected = [item for item in selected if selection.id_filters[name](item, id)]
-        elif name in selection.filters:
-            selected = [item for item in selected if selection.filters[name](item, value)]
-        else:
+    order = tuple(query["ordering"].split(",")) if "ordering" in query else selection.default
+    given = {name: value for name, value in query.items() if name not in {*PAGING, "ordering"}}
+    # What isn't mocked first, so that it answers 501 beside an invalid date too.
+    mocked = {*selection.filters, *selection.id_filters, *selection.date_filters}
+    for name in given:
+        if name not in mocked:
             raise NotMocked(f"filter {name}")
-    order = selection.default
     if "ordering" in query:
-        order = tuple(query["ordering"].split(","))
         for field in order:
             if field not in selection.ordering:
                 raise NotMocked(f"ordering {field}")
+    ids = {name: _id(name, given[name]) for name in given if name in selection.id_filters}
+    days = {name: _date(name, given[name]) for name in given if name in selection.date_filters}
+
+    def passes(item: dict[str, Any]) -> bool:
+        return (
+            all(selection.id_filters[name](item, id) for name, id in ids.items())
+            and all(selection.date_filters[name](item, day) for name, day in days.items())
+            and all(
+                applies(item, given[name])
+                for name, applies in selection.filters.items()
+                if name in given
+            )
+        )
+
+    selected = [item for item in items if passes(item)]
     # Sorting is stable: the last field first leaves the first one deciding.
     for field in reversed(order):
         name = field.removeprefix("-")
@@ -142,11 +186,35 @@ def _id(name: str, value: str) -> int:
         raise NotMocked(f"filter {name}={value}") from None
 
 
+def _date(name: str, value: str) -> date:
+    """The date the filter ``name`` gives as ``value``.
+
+    ASSUMPTION (docs/bookamat-api/bookings.md, "Invalid filter values", verified for
+    ``date_from`` with ``abc``): every date filter answers so, for anything that isn't an
+    existing day as ``YYYY-MM-DD``.
+
+    Raises:
+        InvalidParameter: If it isn't a date.
+    """
+    try:
+        day = date.fromisoformat(value)
+    except ValueError:
+        day = None
+    # fromisoformat() also takes other ISO 8601 forms, e.g. 20260105.
+    if day is None or day.isoformat() != value:
+        raise InvalidParameter(name, "Enter a valid date.")
+    return day
+
+
 def _sortable(value: Any) -> tuple[bool, Any]:
-    """Sort ``None`` first, then by value.
+    """Sort ``None`` first, then by value, text ignoring case.
+
+    docs/bookamat-api/bookings.md, "Default ordering": case is ignored, verified for titles.
 
     ASSUMPTION (bookings.txt, "Sortierung", and inventories.txt, "Sortierung"): items
-    without a date come first, and text sorts by character code, capitals before small
-    letters and umlauts last; the pages say neither.
+    without a date come first, umlauts sort last, and other text ignores case as titles do;
+    the pages say none of it.
     """
+    if isinstance(value, str):
+        value = value.casefold()
     return (value is not None, value if value is not None else 0)
