@@ -3,8 +3,8 @@
 #
 # Needs a REST Client environment (live or mock) in your VS Code settings and the root .env:
 # README.md, "Credentials during development".
-# "Expected" is what live answered on 2026-12-31. For bookingsList, that is two bookings and the
-# structure the probe recorded on 2026-12-26.
+# Checked live on 2026-12-31, all as expected; bookingsList only by two bookings of another
+# answer. Its comment combines upstream, our notes and the probe.
 # Never commit an answer from live: it holds real booking data.
 
 @username = {{$dotenv %username_key}}
@@ -21,7 +21,9 @@
 #   vatin, country, description  "" when empty, never null
 #   amounts[].group              "1" income, "2" expense
 #   amounts[] amounts, percentages   strings with two decimals; amounts can be negative
-#   amounts[].country_dep, country_rec   "" or an EU country's code
+#   amounts[].country_dep, country_rec   "" or the code of an EU country, AT included
+#   amounts[].foreign_business_base      {id, vatin} or null
+#   tags, attachments            [] when none
 #   create_date, update_date     "YYYY-MM-DDThh:mm:ss.ffffff", without a time zone
 # bookings.txt, "Liste der Buchungen"; bookings.md, "Field formats"
 # @name bookingsList

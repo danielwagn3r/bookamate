@@ -1,4 +1,5 @@
-# User: packages (Accounts) and Settings (upstream user.txt).
+# User: packages (Accounts) and Settings (upstream user.txt; our notes in
+# docs/bookamat-api/user.md).
 # GET only, so every request here is safe against the live account.
 #
 # Needs a REST Client environment (live or mock) in your VS Code settings and the root .env:
@@ -13,17 +14,15 @@
 
 ### Packages (Accounts)
 # Expected: 200; per package id and year (integers), country (string, its name: "Österreich")
-# and url (string, "/at/2026/").
-# Not documented: the order. Live, the newest year comes first; the ids fall in the same order,
-# so it could be sorted by either.
-# user.txt, "Accounts"
+# and url (string, "/at/2026/"); none empty. The newest year comes first.
+# user.txt, "Accounts"; user.md, "Packages"
 # @name userAccounts
 GET {{base_url}}/user/accounts/
 Authorization: ApiKey {{username}}:{{apikey}}
 Accept: application/json
 
 ### Settings of one package
-# Expected: 200, one result:
+# Expected: 200, one result, no field empty:
 #   group                         "1" may deduct input tax, "2" may not
 #   purchasetax                   boolean
 #   purchasetax_range             "1" monthly, "2" quarterly

@@ -159,8 +159,7 @@ Define the REST Client environments in your VS Code user settings (or `.vscode/s
   "live": {
     "base_url": "https://www.bookamat.com/api/v1",
     "username_key": "BOOKAMATE_USERNAME",
-    "api_key_key": "BOOKAMATE_API_KEY",
-    "subdomain_key": "BOOKAMATE_SUBDOMAIN"
+    "api_key_key": "BOOKAMATE_API_KEY"
   },
   "mock": {
     "base_url": "http://127.0.0.1:8000/api/v1",
