@@ -22,7 +22,7 @@ Authorization: ApiKey {{username}}:{{apikey}}
 Accept: application/json
 
 ### UVA with month and quarter together
-# Expected: 400, "month": "Use either month or quarter, not both."
+# Expected: 400, {"month": ["Use either month or quarter, not both."]}
 # reports.txt, "Zeitraum"
 # @name uvaMonthAndQuarter
 GET {{reports}}/uva/?month=1&quarter=1
@@ -30,7 +30,7 @@ Authorization: ApiKey {{username}}:{{apikey}}
 Accept: application/json
 
 ### UVA for a month that doesn't exist
-# Expected: 400, "month": "\"13\" is not a valid month (1-12)."
+# Expected: 400, {"month": ["\"13\" is not a valid month (1-12)."]}
 # reports.txt, "Zeitraum"
 # @name uvaInvalidMonth
 GET {{reports}}/uva/?month=13
@@ -38,7 +38,7 @@ Authorization: ApiKey {{username}}:{{apikey}}
 Accept: application/json
 
 ### UVA for a quarter that doesn't exist
-# Expected: 400, "quarter": "\"5\" is not a valid quarter (1-4)."
+# Expected: 400, {"quarter": ["\"5\" is not a valid quarter (1-4)."]}
 # reports.txt, "Zeitraum"
 # @name uvaInvalidQuarter
 GET {{reports}}/uva/?quarter=5
@@ -74,7 +74,7 @@ Authorization: ApiKey {{username}}:{{apikey}}
 Accept: application/json
 
 ### E1a with cost centre and tag together
-# Expected: 400, "costcentre": "Use either costcentre or tag, not both."
+# Expected: 400, {"costcentre": ["Use either costcentre or tag, not both."]}
 # reports.txt, "Einkommensteuererklärung (E1a)"
 # @name e1aCostcentreAndTag
 GET {{reports}}/e1a/?costcentre=1&tag=1
@@ -82,7 +82,7 @@ Authorization: ApiKey {{username}}:{{apikey}}
 Accept: application/json
 
 ### E1a for a cost centre that doesn't exist
-# Expected: 400, "costcentre": "Invalid pk \"1\" - object does not exist."
+# Expected: 400, {"costcentre": ["Invalid pk \"1\" - object does not exist."]}
 # reports.txt, "Einkommensteuererklärung (E1a)"
 # @name e1aUnknownCostcentre
 GET {{reports}}/e1a/?costcentre=1
@@ -90,7 +90,7 @@ Authorization: ApiKey {{username}}:{{apikey}}
 Accept: application/json
 
 ### E1a for a tag that doesn't exist
-# Expected: 400, "tag": "Invalid pk \"1\" - object does not exist."
+# Expected: 400, {"tag": ["Invalid pk \"1\" - object does not exist."]}
 # reports.txt, "Einkommensteuererklärung (E1a)"
 # @name e1aUnknownTag
 GET {{reports}}/e1a/?tag=1
