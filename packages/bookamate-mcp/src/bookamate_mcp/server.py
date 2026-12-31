@@ -21,6 +21,7 @@ import json
 from collections.abc import AsyncGenerator, Awaitable, Callable
 from contextlib import asynccontextmanager
 from dataclasses import dataclass
+from importlib.metadata import version
 from typing import Annotated, Any, Literal, Protocol, TypedDict
 from urllib.parse import quote
 
@@ -95,7 +96,7 @@ async def session_scope(_: MCPServer[Session]) -> AsyncGenerator[Session]:
         await session.aclose()
 
 
-mcp = MCPServer("bookamate", lifespan=session_scope)
+mcp = MCPServer("bookamate", version=version("bookamate-mcp"), lifespan=session_scope)
 
 SessionContext = Context[Session, Any]
 

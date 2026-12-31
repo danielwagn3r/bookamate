@@ -1,6 +1,6 @@
 [project]
 name = "bookamate"
-version = "0.2.0"
+version = "0.2.1"
 description = "Unofficial typed Python client for the bookamat API, async with a generated sync variant"
 readme = "README.md"
 license = "Apache-2.0"

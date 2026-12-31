@@ -2,6 +2,7 @@
 
 import os
 import sys
+from importlib.metadata import version
 
 import pytest
 from mcp import ClientSession, StdioServerParameters
@@ -20,6 +21,7 @@ async def test_server_initializes_over_stdio(bookamate_mock_env: dict[str, str])
         result = await session.initialize()
 
     assert result.server_info.name == "bookamate"
+    assert result.server_info.version == version("bookamate-mcp")
 
 
 @pytest.mark.anyio
