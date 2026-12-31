@@ -65,3 +65,19 @@ async def test_no_schema_description_has_doubled_backticks() -> None:
         for tool in tools
     }
     assert {name: texts for name, texts in found.items() if texts} == {}
+
+
+@pytest.mark.anyio
+async def test_tools_that_filter_by_id_say_where_the_id_comes_from() -> None:
+    async with Client(mcp) as client:
+        tools = {tool.name: tool for tool in (await client.list_tools()).tools}
+
+    texts: dict[str, str] = {
+        name: tools[name].input_schema["properties"]["filters"]["description"]
+        for name in ("list_bookings", "list_inventories")
+    }
+    texts["get_e1a_report"] = tools["get_e1a_report"].description or ""
+    # Ids can differ between packages: the lookup must name the same one (#153).
+    for name, text in texts.items():
+        for part in ("`lookup_configuration`", "same `year` and `country`"):
+            assert part in " ".join(text.split()), f"{name} doesn't name {part}"

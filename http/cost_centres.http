@@ -1,0 +1,33 @@
+# Cost centres (upstream cost_centres.txt; our notes in docs/bookamat-api/configuration.md).
+# GET only, so every request here is safe against the live account.
+#
+# Needs a REST Client environment (live or mock) in your VS Code settings and the root .env:
+# README.md, "Credentials during development".
+# Set the two years to packages that share a cost centre.
+#
+# Checked live on 2026-12-31, all as expected.
+# Never commit an answer from live: it holds real data.
+
+@username = {{$dotenv %username_key}}
+@apikey = {{$dotenv %api_key_key}}
+@newer_year = 2026
+@older_year = 2025
+
+
+### Cost centres of the newer package
+# Expected: 200; per cost centre id (integer), name and position. Compare the ids with
+# costCentresOlderPackage: a cost centre with the same name has another id there.
+# cost_centres.txt; configuration.md, "Ids differ between packages"
+# @name costCentresNewerPackage
+GET {{base_url}}/{{country}}/{{newer_year}}/preferences/costcentres/?limit=100
+Authorization: ApiKey {{username}}:{{apikey}}
+Accept: application/json
+
+### Cost centres of the older package
+# Expected: 200; a cost centre that costCentresNewerPackage lists too has another id here.
+# The mock gives every package the same ids.
+# configuration.md, "Ids differ between packages"
+# @name costCentresOlderPackage
+GET {{base_url}}/{{country}}/{{older_year}}/preferences/costcentres/?limit=100
+Authorization: ApiKey {{username}}:{{apikey}}
+Accept: application/json

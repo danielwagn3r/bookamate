@@ -471,6 +471,14 @@ def tool_error(error: BookamatError) -> CallToolResult:
     return CallToolResult(content=[TextContent(type="text", text="\n".join(lines))], is_error=True)
 
 
+# The `filters` parameter of both list tools.
+FILTERS_DESCRIPTION = (
+    "Narrow the list; every filter is optional, all combine with AND. Filters that take an id "
+    "need the user's own entry from this package: find it with `lookup_configuration`, using "
+    "the same `year` and `country`, as ids can differ between packages."
+)
+
+
 @mcp.tool(title="List bookamat accounts", annotations=READ_ONLY)
 async def list_user_accounts(ctx: SessionContext) -> Annotated[CallToolResult, AccountsResult]:
     """List the user's active bookamat packages (Accounts), one per country and year.
@@ -540,7 +548,7 @@ async def list_bookings(
     ] = "booked",
     filters: Annotated[
         BookingFilters | None,
-        Field(description="Narrow the list; every filter is optional, all combine with AND."),
+        Field(description=FILTERS_DESCRIPTION),
     ] = None,
     ordering: Annotated[
         list[BookingOrdering] | None,
@@ -617,7 +625,7 @@ async def list_inventories(
     ctx: SessionContext,
     filters: Annotated[
         InventoryFilters | None,
-        Field(description="Narrow the list; every filter is optional, all combine with AND."),
+        Field(description=FILTERS_DESCRIPTION),
     ] = None,
     ordering: Annotated[
         list[InventoryOrdering] | None,
@@ -973,9 +981,10 @@ async def get_e1a_report(
 
     Income, expenses and profit of the self-employed, always for the whole year; for
     everything, or for one cost centre or tag. `lookup_configuration` gives their ids (`kind`
-    "cost_centres" or "tags"). bookamat accepts only cost centres and tags the user activated
-    for filtering in reports, and doesn't show which ones are: for any other it answers
-    "object does not exist", even if the cost centre or tag exists.
+    "cost_centres" or "tags"); use the same `year` and `country`, as ids can differ between
+    packages. bookamat accepts only cost centres and tags the user activated for filtering in
+    reports, and doesn't show which ones are: for any other it answers "object does not
+    exist", even if the cost centre or tag exists.
 
     bookamat calculates the figures from the user's bookings. `index_9040` is the form's
     figure (Kennzahl) 9040; `total` is the taxable profit, or if negative the loss. Amounts

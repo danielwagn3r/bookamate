@@ -69,6 +69,20 @@ Since 2026-12-21 upstream gives each list's order without `ordering`. The client
 - **Live:** `OPTIONS` on the list URL says `max_length` 30. Same probe as above (`foreign_business_bases/writes.json`).
 - **Reported upstream:** #32, section 6.
 
+## Ids differ between packages
+
+Ids can differ between packages (a country and year): the same entry can have another id in another year's package. How far that is known:
+
+| Entries | Basis |
+| --- | --- |
+| Cost centres, bank accounts | Seen live: every entry that two packages both have, matched by name, has another id in each |
+| Depreciation types | Upstream: `configuration.txt`, "Abschreibungsarten" |
+| Tags, cost accounts, purchase tax accounts, foreign business bases | Assumed; not compared |
+
+- **Verified:** 2026-12-31, run by the maintainer via the REST Client, with the lists of a newer and an older package (cost centres: `http/cost_centres.http`).
+- **Open:** what a package answers when asked for another package's id.
+- **In the MCP server:** the tools that filter by id say to look it up with the same `year` and `country` (#153).
+
 ## Upstream examples disagree on ids
 
 The examples across pages don't line up: the user's purchase tax account 3475 activates `purchasetaxaccount` 210, while the predefined "Umsatzsteuer Inland" is 211; the predefined cost account 120 names its purchase tax account 212 "Umsatzsteuerfrei Inland (ohne Vorsteuerabzug)", while predefined 212 is "Vorsteuer Inland". `bookamate-mock` copies each example as it is, so its lists don't join by id either.
