@@ -108,7 +108,8 @@ configuration. They can't create, change or delete anything.
   required. Results from a package name it in `context`. For another year, pass `year`;
   `list_user_accounts` shows what exists.
 - Filters take ids, not names. Find the id of a tag, cost centre, bank account or cost
-  account with `lookup_configuration` first.
+  account with `lookup_configuration` first, for the same `year` and `country`: ids can
+  differ between packages.
 - For tax figures, use the report tools instead of adding up bookings: bookamat
   calculates them by the form's rules.
 - Packages, settings and other configuration are cached for up to 15 minutes. If the user
@@ -471,6 +472,14 @@ def tool_error(error: BookamatError) -> CallToolResult:
     return CallToolResult(content=[TextContent(type="text", text="\n".join(lines))], is_error=True)
 
 
+# The `filters` parameter of both list tools.
+FILTERS_DESCRIPTION = (
+    "Narrow the list; every filter is optional, all combine with AND. Filters that take an id "
+    "need the user's own entry from this package: find it with `lookup_configuration`, using "
+    "the same `year` and `country`, as ids can differ between packages."
+)
+
+
 @mcp.tool(title="List bookamat accounts", annotations=READ_ONLY)
 async def list_user_accounts(ctx: SessionContext) -> Annotated[CallToolResult, AccountsResult]:
     """List the user's active bookamat packages (Accounts), one per country and year.
@@ -540,7 +549,7 @@ async def list_bookings(
     ] = "booked",
     filters: Annotated[
         BookingFilters | None,
-        Field(description="Narrow the list; every filter is optional, all combine with AND."),
+        Field(description=FILTERS_DESCRIPTION),
     ] = None,
     ordering: Annotated[
         list[BookingOrdering] | None,
@@ -617,7 +626,7 @@ async def list_inventories(
     ctx: SessionContext,
     filters: Annotated[
         InventoryFilters | None,
-        Field(description="Narrow the list; every filter is optional, all combine with AND."),
+        Field(description=FILTERS_DESCRIPTION),
     ] = None,
     ordering: Annotated[
         list[InventoryOrdering] | None,
@@ -973,9 +982,10 @@ async def get_e1a_report(
 
     Income, expenses and profit of the self-employed, always for the whole year; for
     everything, or for one cost centre or tag. `lookup_configuration` gives their ids (`kind`
-    "cost_centres" or "tags"). bookamat accepts only cost centres and tags the user activated
-    for filtering in reports, and doesn't show which ones are: for any other it answers
-    "object does not exist", even if the cost centre or tag exists.
+    "cost_centres" or "tags"); use the same `year` and `country`, as ids can differ between
+    packages. bookamat accepts only cost centres and tags the user activated for filtering in
+    reports, and doesn't show which ones are: for any other it answers "object does not
+    exist", even if the cost centre or tag exists.
 
     bookamat calculates the figures from the user's bookings. `index_9040` is the form's
     figure (Kennzahl) 9040; `total` is the taxable profit, or if negative the loss. Amounts
@@ -1070,9 +1080,12 @@ async def lookup_configuration(
       `foreign_business_bases` (Betriebsstätten, named by `vatin`).
     - What bookamat offers, activated or not: `predefined_cost_accounts` (over 100),
       `predefined_purchasetax_accounts`, `deductibility_types` (depreciation types for
-      inventories; their ids differ per year).
+      inventories).
     - `exemptions`: the package's tax exemptions (Freibeträge), one entry with an
       amount per income tax return index (`exemption_9221` …).
+
+    Ids can differ between packages: use the same `year` and `country` as the call that
+    needs them.
 
     `context` names the package used and when bookamat answered (`cached_at`); `stale`
     is true when bookamat couldn't be asked again (a reached limit or a server error)
