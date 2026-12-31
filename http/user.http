@@ -3,6 +3,9 @@
 #
 # Needs a REST Client environment (live or mock) in your VS Code settings and the root .env:
 # README.md, "Credentials during development".
+#
+# Checked live on 2026-12-31, all as expected.
+# Never commit an answer from live: it holds real data.
 
 @username = {{$dotenv %username_key}}
 @apikey = {{$dotenv %api_key_key}}
@@ -11,7 +14,8 @@
 ### Packages (Accounts)
 # Expected: 200; per package id and year (integers), country (string, its name: "Österreich")
 # and url (string, "/at/2026/").
-# Not documented: which order they come in.
+# Not documented: the order. Live, the newest year comes first; the ids fall in the same order,
+# so it could be sorted by either.
 # user.txt, "Accounts"
 # @name userAccounts
 GET {{base_url}}/user/accounts/

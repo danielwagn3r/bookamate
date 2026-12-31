@@ -13,8 +13,10 @@ Behaviour that applies to every resource (trailing slash, `OPTIONS`, `Content-Ty
 - **Upstream:** `basics.txt`, "Pagination": lists answer `count`, `next`, `previous`, `results`; the `limit` query parameter sets the page size, at most 100. Since 2026-12-21 it also documents 10 results per page by default and the `page` parameter, counted from 1 (`?limit=50&page=2`), as seen live below.
 - **Live:** without parameters a page holds 10 results. `next` is an absolute URL with a page number, `https://www.bookamat.com/api/v1/at/2026/bookings/?page=2`; `previous` is `null` on the first page. On page 2, `previous` is the list URL without `page` (`https://www.bookamat.com/api/v1/at/2026/bookings/`); on later pages it carries `page=<n-1>`. On the last page (`?page=9` of 81 bookings), `next` is `null`. This is Django REST Framework's `PageNumberPagination`: a link to page 1 leaves `page` out.
 - **Verified (pages 2 and 9):** 2026-12-05, run by the maintainer via VS Code REST Client, `GET /api/v1/at/2026/bookings/?page=2` and `?page=9`, valid credentials, no other query parameters; `count`, `next` and `previous` only.
+- **`limit` with `page`:** both combine, as documented, and the links keep `limit`: on `?limit=2&page=2`, `next` ends in `?limit=2&page=3` and `previous` in `?limit=2`.
+- **A page past the end:** `?page=9999` answers `404` with `{"detail": "Invalid page."}`, not an empty list; upstream doesn't say.
+- **Verified (`limit` with `page`, a page past the end):** 2026-12-31, run by the maintainer via the REST Client (`http/bookings.http`), on `/at/2026/`; links and error only.
 - **Reading:** a client can follow `next` and `previous` as they come; the page number of a link is its `page` parameter, or 1 without one.
-- **Open:** whether `limit` and `page` combine (`?limit=100&page=2`) and whether `limit` is carried into `next` and `previous`, and what a page past the end answers.
 - **Reported upstream:** #32, section 6; resolved on 2026-12-21.
 
 ### Default ordering
@@ -24,6 +26,13 @@ Behaviour that applies to every resource (trailing slash, `OPTIONS`, `Content-Ty
 - **Descending:** `basics.txt`, "Filter, Sortierung", documents a minus before the field (`?ordering=-date`); it did so before 2026-12-21 as well, and `inventories.txt` now uses one as its default (`"-date_purchase"`). Not verified live. The client and the MCP tools offer ascending fields only.
 - **In `bookamate-mock`:** without `ordering`, by `date`, `title` and `document_number`, as upstream documents. The number is compared as text (`1-10` before `1-9`), an assumption: upstream doesn't say how it sorts. `ordering=document_number` and a descending field answer `501` (not mocked).
 - **Reported upstream:** #32, section 6; resolved on 2026-12-21.
+
+### Invalid filter values: 400
+
+- **Upstream:** `bookings.txt`, "Filter", gives each filter's format, but not what an invalid value answers.
+- **Live:** `?date_from=abc` answers `400` with `{"date_from": ["Enter a valid date."]}`, in the shape `basics.txt`, "Fehlermeldungen", documents.
+- **Verified:** 2026-12-31, run by the maintainer via the REST Client (`http/bookings.http`), on `/at/2026/`. Only for a date.
+- **In `bookamate-mock`:** `200` with no results, unlike live.
 
 ### Field formats
 
