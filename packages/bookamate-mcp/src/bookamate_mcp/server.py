@@ -1080,9 +1080,12 @@ async def lookup_configuration(
       `foreign_business_bases` (Betriebsstätten, named by `vatin`).
     - What bookamat offers, activated or not: `predefined_cost_accounts` (over 100),
       `predefined_purchasetax_accounts`, `deductibility_types` (depreciation types for
-      inventories; their ids differ per year).
+      inventories).
     - `exemptions`: the package's tax exemptions (Freibeträge), one entry with an
       amount per income tax return index (`exemption_9221` …).
+
+    Ids can differ between packages: use the same `year` and `country` as the call that
+    needs them.
 
     `context` names the package used and when bookamat answered (`cached_at`); `stale`
     is true when bookamat couldn't be asked again (a reached limit or a server error)

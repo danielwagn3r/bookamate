@@ -81,3 +81,12 @@ async def test_tools_that_filter_by_id_say_where_the_id_comes_from() -> None:
     for name, text in texts.items():
         for part in ("`lookup_configuration`", "same `year` and `country`"):
             assert part in " ".join(text.split()), f"{name} doesn't name {part}"
+
+
+@pytest.mark.anyio
+async def test_lookup_says_that_ids_can_differ_between_packages() -> None:
+    async with Client(mcp) as client:
+        tools = {tool.name: tool for tool in (await client.list_tools()).tools}
+
+    text = " ".join((tools["lookup_configuration"].description or "").split())
+    assert "Ids can differ between packages: use the same `year` and `country`" in text
