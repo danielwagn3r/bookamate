@@ -8,7 +8,7 @@ from calendar import monthrange
 from collections.abc import Collection, Mapping
 from typing import Any, NamedTuple
 
-from bookamate_mock._select import NotMocked
+from bookamate_mock._select import InvalidParameter, NotMocked
 
 
 class _Totals(NamedTuple):
@@ -126,15 +126,6 @@ _ONLY_IN: dict[str, Collection[int]] = {
     **dict.fromkeys(("index_124", "index_124_tax", "index_125", "index_125_tax"), (2026,)),
     **dict.fromkeys(("index_9344", "index_9345"), (2025, 2026)),
 }
-
-
-class InvalidParameter(Exception):
-    """A period or filter bookamat refuses, with its message for the field."""
-
-    def __init__(self, field: str, message: str) -> None:
-        super().__init__(field, message)
-        self.field = field
-        self.message = message
 
 
 def uva(year: int, params: Mapping[str, str]) -> dict[str, Any]:

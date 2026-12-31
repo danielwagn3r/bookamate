@@ -32,8 +32,14 @@ from bookamate_mock._attachments import BOOKING_ATTACHMENTS, INVENTORY_ATTACHMEN
 from bookamate_mock._bookings import BOOKING_TAGS, BOOKINGS, initial_bookings
 from bookamate_mock._configuration import CONFIGURATION_MODELS, initial_configuration
 from bookamate_mock._inventories import INVENTORIES, INVENTORY_TAGS, initial_inventories
-from bookamate_mock._reports import InvalidParameter, e1a, u1, uva, zm
-from bookamate_mock._select import NotMocked, Selection, assignments, select
+from bookamate_mock._reports import e1a, u1, uva, zm
+from bookamate_mock._select import (
+    InvalidParameter,
+    NotMocked,
+    Selection,
+    assignments,
+    select,
+)
 
 # basics.txt, "Prefixes": ``/api/<api-version>/``, then ``<country>/<year>/``.
 API_PREFIX = "/api/v1"
@@ -63,10 +69,9 @@ _PARALLEL = (
 _PARALLEL_RETRY_AFTER = "1"
 
 
-# docs/bookamat-api/basics.md, "Packages without access": upstream named packages "ab 2015"
-# until 2026-12-21.
-# ASSUMPTION (basics.txt, "Authentifizierung"): 2015 is still the first year offered.
-_FIRST_YEAR = 2015
+# ASSUMPTION (docs/bookamat-api/basics.md, "Packages without access"): 2019 is the first
+# year offered. 2017 isn't and 2019 is; 2018 wasn't requested.
+_FIRST_YEAR = 2019
 
 
 # basics.txt, "Pagination": 10 results per page without ``limit``, which is at most 100.
@@ -198,11 +203,12 @@ class MockState:
         offers answers ``403`` "No active package.", any other year ``404`` "Not found.".
 
         ASSUMPTION (docs/bookamat-api/basics.md, "Packages without access"): the offered
-        years run from 2015 to the newest Account's, for any country, and every resource
-        answers as ``user/settings/`` does; the notes leave both open.
+        years run from ``_FIRST_YEAR`` to the one after the newest Account's, for any
+        country, and every resource answers as ``user/settings/`` does. Seen for one user in
+        December, so when the next year is first offered is open.
         """
         newest = max((account["year"] for account in self.accounts), default=_FIRST_YEAR)
-        if _FIRST_YEAR <= year <= newest:
+        if _FIRST_YEAR <= year <= newest + 1:
             return JSONResponse({"detail": "No active package."}, status_code=403)
         return JSONResponse({"detail": "Not found."}, status_code=404)
 
@@ -563,6 +569,8 @@ def _selected_page(request: Request, items: list[dict[str, Any]], selection: Sel
     """
     try:
         selected = select(items, request.query_params, selection)
+    except InvalidParameter as error:
+        return JSONResponse({error.field: [error.message]}, status_code=400)
     except NotMocked as error:
         return JSONResponse({"detail": f"not mocked: {error}"}, status_code=501)
     return _page(request, selected)

@@ -164,18 +164,20 @@ def test_user_settings_answer_the_upstream_example_for_an_active_package(
     ]
 
 
+# 2027 is the year after the newest Account's.
+@pytest.mark.parametrize("year", [2019, 2027])
 def test_a_year_bookamat_offers_without_an_active_package_answers_403(
-    bookamate_mock: MockServer,
+    bookamate_mock: MockServer, year: int
 ) -> None:
     # docs/bookamat-api/basics.md, "Packages without access"
-    response = httpx.get(f"{bookamate_mock.base_url}at/2019/user/settings/", headers=AUTH)
+    response = httpx.get(f"{bookamate_mock.base_url}at/{year}/user/settings/", headers=AUTH)
 
     assert response.status_code == 403
     assert response.headers["content-type"] == "application/json"
     assert response.json() == {"detail": "No active package."}
 
 
-@pytest.mark.parametrize("year", [1980, 2028])
+@pytest.mark.parametrize("year", [1980, 2017, 2028])
 def test_a_year_bookamat_doesnt_offer_answers_404_not_found(
     bookamate_mock: MockServer, year: int
 ) -> None:

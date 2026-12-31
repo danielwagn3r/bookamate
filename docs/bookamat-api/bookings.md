@@ -25,7 +25,7 @@ Behaviour that applies to every resource (trailing slash, `OPTIONS`, `Content-Ty
 - **Live:** without `ordering`, results come by `date`, ascending. Bookings on the same `date` come by `title`, as documented, in neither `id` nor `document_number` order; a title starting with a lowercase letter came before one with a later uppercase letter, so case is ignored. The document number as the last key isn't checked (no two bookings with the same date and title). Pass `ordering` (e.g. `date,id`) wherever the order matters, such as across pages: only booked bookings (status `"1"`) have a document number, so others with the same date and title have no documented order.
 - **Verified (`title`):** 2026-12-31, run by the maintainer via the REST Client (`http/bookings.http`), the first page of `/at/2026/`, three dates with two bookings each; order only.
 - **Descending:** `basics.txt`, "Filter, Sortierung", documents a minus before the field (`?ordering=-date`); it did so before 2026-12-21 as well, and `inventories.txt` now uses one as its default (`"-date_purchase"`). Not verified live. The client and the MCP tools offer ascending fields only.
-- **In `bookamate-mock`:** without `ordering`, by `date`, `title` and `document_number`, as upstream documents. Titles are compared with case, unlike live. The number is compared as text (`1-10` before `1-9`), an assumption: upstream doesn't say how it sorts. `ordering=document_number` and a descending field answer `501` (not mocked).
+- **In `bookamate-mock`:** without `ordering`, by `date`, `title` and `document_number`, as upstream documents. Titles sort ignoring case, as live; that umlauts come last is an assumption. The number is compared as text (`1-10` before `1-9`), an assumption: upstream doesn't say how it sorts. `ordering=document_number` and a descending field answer `501` (not mocked).
 - **Reported upstream:** #32, section 6; resolved on 2026-12-21.
 
 ### Invalid filter values: 400
@@ -33,7 +33,7 @@ Behaviour that applies to every resource (trailing slash, `OPTIONS`, `Content-Ty
 - **Upstream:** `bookings.txt`, "Filter", gives each filter's format, but neither it nor `basics.txt` says what an invalid value answers.
 - **Live:** `?date_from=abc` answers `400` with `{"date_from": ["Enter a valid date."]}`, in the shape `basics.txt`, "Fehlermeldungen", documents.
 - **Verified:** 2026-12-31, run by the maintainer via the REST Client (`http/bookings.http`), on `/at/2026/`. Only for a date.
-- **In `bookamate-mock`:** `200` with no results, unlike live.
+- **In `bookamate-mock`:** every date filter answers so, on inventories too, for anything that isn't an existing day as `YYYY-MM-DD`; beyond `date_from` with `abc`, that is an assumption.
 
 ### Field formats
 
