@@ -34,3 +34,10 @@ async def test_instructions_promise_read_only_while_every_tool_is() -> None:
 
     promised = "can't create, change or delete anything" in instructions
     assert promised == (not writing), f"update the instructions; tools that write: {writing}"
+
+
+@pytest.mark.anyio
+async def test_instructions_look_ids_up_in_the_same_package() -> None:
+    instructions, _ = await instructions_and_tools()
+
+    assert "for the same `year` and `country`: ids can differ between packages" in instructions
