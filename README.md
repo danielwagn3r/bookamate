@@ -203,15 +203,24 @@ The MCP Inspector lists the tools and shows their raw results, in a web UI or, w
 
 ### Releasing
 
-Both packages are released together, under one version and one tag `vX.Y.Z`, pushed from `main` (ADR 0014); `.github/workflows/release.yml` does the rest:
+Both packages are released together, under one version and one tag `vX.Y.Z`, pushed from `main` (ADR 0014); `.github/workflows/release.yml` does the rest, except for the registry approval (step 6) and a draft release (steps 3 and 7):
 
 1. Set the version, a final `X.Y.Z` ([SemVer](https://semver.org/), see `CODING_STANDARDS.md`), in both packages' `pyproject.toml`, in `bookamate-mcp`'s pin `bookamate==X.Y.Z`, and in its `server.json`: the version, the PyPI package's version and the image's tag. The `server-json` hook checks that they agree.
-2. Merge that through a pull request, then tag the merged commit and push the tag: `git tag vX.Y.Z <commit>` and `git push origin vX.Y.Z`. Only the repository admin can create these tags ("Protect release tags").
-3. The workflow runs CI on the tagged commit, without `gitleaks` and `lowest dependencies`, which ran on `main`, and checks the tag (`vX.Y.Z`, both packages' version, not yet on PyPI or in the MCP Registry), `server.json` and the pin, and `mcp-publisher validate`. Then it builds both packages and checks that each carries the license. `image-test` builds the container image from those wheels and runs `scripts/smoke_mcp.py` against it without a network: it must start over stdio and list this workspace's tools. Only then does it upload all four files to PyPI, with attestations.
-4. After the upload, three jobs run side by side:
-   - `github-release` creates the GitHub Release "bookamate X.Y.Z", with the files and GitHub's generated notes since the previous `v` tag; it's what PyPI's "Changelog" links to;
+2. Merge that through a pull request.
+3. Optional, for release notes with an introduction: create a draft release for the merged commit, before the tag exists, and edit it on GitHub as you like. Don't publish it yet: that would create the tag and start the workflow.
+
+   ```bash
+   gh release create vX.Y.Z --draft --target <full commit SHA> --title "bookamate X.Y.Z" \
+     --generate-notes --notes-start-tag <previous tag> --notes-file <introduction.md>
+   ```
+
+4. Tag the merged commit and push the tag: `git tag vX.Y.Z <commit>` and `git push origin vX.Y.Z`. Only the repository admin can create these tags ("Protect release tags").
+5. The workflow runs CI on the tagged commit, without `gitleaks` and `lowest dependencies`, which ran on `main`, and checks the tag (`vX.Y.Z`, both packages' version, not yet on PyPI or in the MCP Registry), `server.json` and the pin, and `mcp-publisher validate`. Then it builds both packages and checks that each carries the license. `image-test` builds the container image from those wheels and runs `scripts/smoke_mcp.py` against it without a network: it must start over stdio and list this workspace's tools. Only then does it upload all four files to PyPI, with attestations.
+6. After the upload, three jobs run side by side:
+   - `github-release` creates and publishes the GitHub Release "bookamate X.Y.Z", with the files and GitHub's generated notes since the previous `v` tag. If there is a draft, it only adds the files and keeps the draft's notes. PyPI's "Changelog" links to the releases;
    - `image` pushes the container image for amd64 and arm64 to `ghcr.io/danielwagn3r/bookamate-mcp`, tagged `X.Y.Z` and `latest`, with an SBOM, provenance and a GitHub attestation;
    - `registry` waits for the image and for your approval in the `registry` environment, then publishes `server.json` to the MCP Registry as `name.wagners/bookamate-mcp`. The MCP Registry pulls the image to check its label.
+7. With a draft: once `github-release` has added the four files, publish the draft as the latest release. The workflow doesn't do that.
 
 The first release with an image needs one step by hand: a new ghcr.io package is private, and the MCP Registry only accepts images it can pull anonymously. While `registry` waits for approval, open the package (repository → Packages → `bookamate-mcp` → Package settings), change its visibility to Public, then approve.
 
