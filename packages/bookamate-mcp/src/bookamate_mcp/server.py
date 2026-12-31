@@ -108,7 +108,8 @@ configuration. They can't create, change or delete anything.
   required. Results from a package name it in `context`. For another year, pass `year`;
   `list_user_accounts` shows what exists.
 - Filters take ids, not names. Find the id of a tag, cost centre, bank account or cost
-  account with `lookup_configuration` first.
+  account with `lookup_configuration` first, for the same `year` and `country`: ids can
+  differ between packages.
 - For tax figures, use the report tools instead of adding up bookings: bookamat
   calculates them by the form's rules.
 - Packages, settings and other configuration are cached for up to 15 minutes. If the user
