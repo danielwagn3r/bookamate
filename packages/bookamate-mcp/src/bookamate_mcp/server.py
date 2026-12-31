@@ -96,7 +96,32 @@ async def session_scope(_: MCPServer[Session]) -> AsyncGenerator[Session]:
         await session.aclose()
 
 
-mcp = MCPServer("bookamate", version=version("bookamate-mcp"), lifespan=session_scope)
+# Sent to clients when they connect; some give it to the model. It only adds to the tool
+# descriptions, which stay complete without it: not every client passes it on (#152).
+INSTRUCTIONS = """\
+bookamat is online bookkeeping software for the self-employed. These tools read the
+user's own data there: bookings, inventories, attachments, tax reports and
+configuration. They can't create, change or delete anything.
+
+- Data is kept in packages, one per country and year. Without `year` and `country`, the
+  tools use the newest year; if it has packages in several countries, `country` is
+  required. Results from a package name it in `context`. For another year, pass `year`;
+  `list_user_accounts` shows what exists.
+- Filters take ids, not names. Find the id of a tag, cost centre, bank account or cost
+  account with `lookup_configuration` first.
+- For tax figures, use the report tools instead of adding up bookings: bookamat
+  calculates them by the form's rules.
+- Packages, settings and other configuration are cached for up to 15 minutes. If the user
+  has just changed them in bookamat, call `refresh_configuration` first.
+"""
+
+mcp = MCPServer(
+    "bookamate",
+    version=version("bookamate-mcp"),
+    instructions=INSTRUCTIONS,
+    lifespan=session_scope,
+    subscriptions=False,  # it never sends change notifications, so it announces none
+)
 
 SessionContext = Context[Session, Any]
 
