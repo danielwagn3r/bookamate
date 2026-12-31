@@ -1,5 +1,12 @@
 # bookamate
 
+[![CI on main](https://github.com/danielwagn3r/bookamate/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/danielwagn3r/bookamate/actions/workflows/ci.yml?query=branch%3Amain)
+[![bookamate version on PyPI](https://img.shields.io/pypi/v/bookamate?label=bookamate)](https://pypi.org/project/bookamate/)
+[![bookamate-mcp version on PyPI](https://img.shields.io/pypi/v/bookamate-mcp?label=bookamate-mcp)](https://pypi.org/project/bookamate-mcp/)
+[![Supported Python versions](https://img.shields.io/pypi/pyversions/bookamate)](https://pypi.org/project/bookamate/)
+[![bookamate-mcp MCP server – quality and maintenance score on Glama](https://glama.ai/mcp/servers/danielwagn3r/bookamate/badges/score.svg)](https://glama.ai/mcp/servers/danielwagn3r/bookamate)
+[![bookamate-mcp on mcprush – security score](https://mcprush.com/badge/bookamate-mcp/score.svg)](https://mcprush.com/to/bookamate-mcp?ref=badge)
+
 Python client (`bookamate`) and local MCP server (`bookamate-mcp`) for the [bookamat API](https://www.bookamat.com/dokumentation/api/v1/index.html), in one uv workspace. Unofficial; not affiliated with or endorsed by bookamat.
 
 > **Status:** read-only: bookings, inventories, attachments, reports and configuration; no writes yet. Interfaces may change before 1.0.
