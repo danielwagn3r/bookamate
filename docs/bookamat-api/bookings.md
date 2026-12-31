@@ -13,17 +13,27 @@ Behaviour that applies to every resource (trailing slash, `OPTIONS`, `Content-Ty
 - **Upstream:** `basics.txt`, "Pagination": lists answer `count`, `next`, `previous`, `results`; the `limit` query parameter sets the page size, at most 100. Since 2026-12-21 it also documents 10 results per page by default and the `page` parameter, counted from 1 (`?limit=50&page=2`), as seen live below.
 - **Live:** without parameters a page holds 10 results. `next` is an absolute URL with a page number, `https://www.bookamat.com/api/v1/at/2026/bookings/?page=2`; `previous` is `null` on the first page. On page 2, `previous` is the list URL without `page` (`https://www.bookamat.com/api/v1/at/2026/bookings/`); on later pages it carries `page=<n-1>`. On the last page (`?page=9` of 81 bookings), `next` is `null`. This is Django REST Framework's `PageNumberPagination`: a link to page 1 leaves `page` out.
 - **Verified (pages 2 and 9):** 2026-12-05, run by the maintainer via VS Code REST Client, `GET /api/v1/at/2026/bookings/?page=2` and `?page=9`, valid credentials, no other query parameters; `count`, `next` and `previous` only.
+- **`limit` with `page`:** both combine, as documented, and the links keep `limit`: on `?limit=2&page=2`, `next` ends in `?limit=2&page=3` and `previous` in `?limit=2`.
+- **A page past the end:** `?page=9999` answers `404` with `{"detail": "Invalid page."}`, not an empty list; neither `bookings.txt` nor `basics.txt` says so.
+- **Verified (`limit` with `page`, a page past the end):** 2026-12-31, run by the maintainer via the REST Client (`http/bookings.http`), on `/at/2026/`; links and error only.
 - **Reading:** a client can follow `next` and `previous` as they come; the page number of a link is its `page` parameter, or 1 without one.
-- **Open:** whether `limit` and `page` combine (`?limit=100&page=2`) and whether `limit` is carried into `next` and `previous`, and what a page past the end answers.
 - **Reported upstream:** #32, section 6; resolved on 2026-12-21.
 
 ### Default ordering
 
 - **Upstream:** "Sortierung": `ordering` with `id`, `title`, `date`, `date_invoice`, `date_delivery`, `create_date`, `update_date`. Since 2026-12-21 it gives the default: `"date", "title", Belegnummer` (the document number, which isn't an `ordering` field).
-- **Live:** without `ordering`, results come by `date`, ascending. Bookings on the same `date` were in neither `id` nor `document_number` order. That doesn't contradict upstream's default, since `title` comes before the document number; whether they were in `title` order wasn't checked. Pass `ordering` (e.g. `date,id`) wherever the order matters, such as across pages: only booked bookings (status `"1"`) have a document number, so others with the same date and title have no documented order.
+- **Live:** without `ordering`, results come by `date`, ascending. Bookings on the same `date` come by `title`, as documented, in neither `id` nor `document_number` order; a title starting with a lowercase letter came before one with a later uppercase letter, so case is ignored. The document number as the last key isn't checked (no two bookings with the same date and title). Pass `ordering` (e.g. `date,id`) wherever the order matters, such as across pages: only booked bookings (status `"1"`) have a document number, so others with the same date and title have no documented order.
+- **Verified (`title`):** 2026-12-31, run by the maintainer via the REST Client (`http/bookings.http`), the first page of `/at/2026/`, three dates with two bookings each; order only.
 - **Descending:** `basics.txt`, "Filter, Sortierung", documents a minus before the field (`?ordering=-date`); it did so before 2026-12-21 as well, and `inventories.txt` now uses one as its default (`"-date_purchase"`). Not verified live. The client and the MCP tools offer ascending fields only.
-- **In `bookamate-mock`:** without `ordering`, by `date`, `title` and `document_number`, as upstream documents. The number is compared as text (`1-10` before `1-9`), an assumption: upstream doesn't say how it sorts. `ordering=document_number` and a descending field answer `501` (not mocked).
+- **In `bookamate-mock`:** without `ordering`, by `date`, `title` and `document_number`, as upstream documents. Titles are compared with case, unlike live. The number is compared as text (`1-10` before `1-9`), an assumption: upstream doesn't say how it sorts. `ordering=document_number` and a descending field answer `501` (not mocked).
 - **Reported upstream:** #32, section 6; resolved on 2026-12-21.
+
+### Invalid filter values: 400
+
+- **Upstream:** `bookings.txt`, "Filter", gives each filter's format, but neither it nor `basics.txt` says what an invalid value answers.
+- **Live:** `?date_from=abc` answers `400` with `{"date_from": ["Enter a valid date."]}`, in the shape `basics.txt`, "Fehlermeldungen", documents.
+- **Verified:** 2026-12-31, run by the maintainer via the REST Client (`http/bookings.http`), on `/at/2026/`. Only for a date.
+- **In `bookamate-mock`:** `200` with no results, unlike live.
 
 ### Field formats
 
@@ -31,8 +41,8 @@ As upstream documents them, unless noted:
 
 - Key order differs from upstream's example; irrelevant for JSON.
 - `create_date`, `update_date`: ISO 8601 with microseconds and without a time zone, `YYYY-MM-DDTHH:MM:SS.ffffff`. Upstream's examples had no fraction (`2015-01-01T11:00:00`); since 2026-12-21 `basics.txt`, "Felder", gives `YYYY-MM-DDThh:mm:ss.ffffff` and the examples carry microseconds. Neither says which time zone is meant, so the client keeps them naive (`LocalDateTime`), and the MCP tools' output schema describes them with a pattern instead of `format: "date-time"`, which RFC 3339 defines with a time zone (#80).
-- `date`, `date_invoice`, `date_delivery`: `YYYY-MM-DD`; `date_order` and `costcentre` can be `null`.
-- `vatin`, `country`, `description`, `country_dep`, `country_rec`: `""` when not set, not `null`. `country` can be `""` while `vatin` is set.
+- `date`, `date_invoice`, `date_delivery`: `YYYY-MM-DD`; `date_invoice`, `date_delivery`, `date_order` and `costcentre` can be `null`.
+- `vatin`, `country`, `description`, `country_dep`, `country_rec`: `""` when not set, not `null`. Either of `vatin` and `country` can be `""` while the other is set.
 - `description`: line breaks are `\r\n`.
 - Amounts (`amount`, `amount_after_tax`, `tax_value`, the `deductibility_*` fields): strings with two decimals; they can be negative (credit notes, refunds), with `tax_value` and the computed values negative as well.
 - `amount_after_tax` equals `amount` with a non-zero `tax_value` for purchase tax accounts of the reverse-charge kind ("IG Erwerb von Leistungen", "Drittland Erwerb von Leistungen"): the tax is owed by the recipient and not contained in the gross amount.

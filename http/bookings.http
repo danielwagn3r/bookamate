@@ -1,21 +1,57 @@
+# Bookings (upstream bookings.txt; our notes in docs/bookamat-api/bookings.md).
+# GET only, so every request here is safe against the live account.
+#
 # Needs a REST Client environment (live or mock) in your VS Code settings and the root .env:
 # README.md, "Credentials during development".
+# Checked live on 2026-12-31, all as expected. The comment of bookingsList combines upstream, our
+# notes and the probe: one page doesn't show every value.
+# Never commit an answer from live: it holds real booking data.
 
 @username = {{$dotenv %username_key}}
 @apikey = {{$dotenv %api_key_key}}
-@subdomain = {{$dotenv %subdomain_key}}
-@web_url = https://{{subdomain}}.bookamat.com/{{country}}/{{year}}
-@pkg = {{base_url}}/{{country}}/{{year}}
+@bookings = {{base_url}}/{{country}}/{{year}}/bookings
 
 
-### 
-# @name 
-GET {{base_url}}/at/2026/bookings/
+### Booked bookings
+# Expected: 200, 10 results per page by date, title (ignoring case) and document
+# number. Worth a look:
+#   status                       "1" (booked) only
+#   document_number              "<month>-<number>"
+#   date_invoice, date_delivery, date_order   "YYYY-MM-DD" or null
+#   costcentre                   {id, name} or null
+#   vatin, country, description  "" when empty, never null; vatin and country independently
+#   amounts[].group              "1" income, "2" expense
+#   amounts[] amounts, percentages   strings with two decimals; amounts can be negative
+#   amounts[].country_dep, country_rec   "" or the code of an EU country, AT included
+#   amounts[].foreign_business_base      {id, vatin} or null
+#   tags, attachments            [] when none
+#   create_date, update_date     "YYYY-MM-DDThh:mm:ss.ffffff", without a time zone
+# bookings.txt, "Liste der Buchungen"; bookings.md, "Field formats"
+# @name bookingsList
+GET {{bookings}}/
 Authorization: ApiKey {{username}}:{{apikey}}
 Accept: application/json
 
-### 
-# @name 
-OPTIONS {{base_url}}/at/2026/bookings/
+### Page size and page together
+# Expected: 200, 2 results; next and previous keep limit=2.
+# bookings.md, "Pagination: page numbers, 10 per page"
+# @name bookingsLimitAndPage
+GET {{bookings}}/?limit=2&page=2
+Authorization: ApiKey {{username}}:{{apikey}}
+Accept: application/json
+
+### A page past the end
+# Expected: 404, "detail": "Invalid page."
+# bookings.md, "Pagination: page numbers, 10 per page"
+# @name bookingsPagePastEnd
+GET {{bookings}}/?page=9999
+Authorization: ApiKey {{username}}:{{apikey}}
+Accept: application/json
+
+### A filter with an invalid value
+# Expected: 400, {"date_from": ["Enter a valid date."]}
+# bookings.md, "Invalid filter values: 400"
+# @name bookingsInvalidFilter
+GET {{bookings}}/?date_from=abc
 Authorization: ApiKey {{username}}:{{apikey}}
 Accept: application/json

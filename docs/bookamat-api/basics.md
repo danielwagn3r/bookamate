@@ -15,7 +15,7 @@ Notes on the upstream page `upstream/latest/basics.txt` (authentication, status 
   | `Authorization` with another scheme, e.g. `Bearer ...` | `403` | `{"detail": "Authentication credentials were not provided."}` |
   | `Authorization: ApiKey <username>:<apikey>` with a wrong username or API key | `403` | `{"detail": "Invalid username or apikey."}` |
 
-- **Verified:** 2026-12-27, run by the maintainer via VS Code REST Client: the missing header and the `Bearer` header on `GET /api/v1/user/accounts/`, a made-up username and key on `GET /api/v1/at/2019/user/settings/`. That year has no package, so bookamat checks the credentials before the package.
+- **Verified:** 2026-12-27, run by the maintainer via VS Code REST Client: the missing header and the `Bearer` header on `GET /api/v1/user/accounts/`, a made-up username and key on `GET /api/v1/at/2019/user/settings/`. That year has no package, so bookamat checks the credentials before the package. Again on 2026-12-31 (`http/basics.http`): the `Bearer` header and a made-up username and key, both on `GET /api/v1/user/accounts/`.
 - **Before 2026-12-21:** the first two answered `"Anmeldedaten fehlen."`, the missing header also with `Accept-Language: en` (`Vary` lists only `Cookie`, then and now); a wrong key answered as now. Verified 2026-11-30, by the maintainer, by hand: the wrong key through `bookamate-mcp` (`list_user_accounts`) in the MCP Inspector, the others with plain HTTP requests to `GET /api/v1/user/accounts/`. The text can change again: don't match on `detail`; use the status (`api:403`).
 - **No `WWW-Authenticate` header** on these `403` responses (2026-11-30).
 - **In `bookamate-mock`:** a missing header, or one without the `ApiKey` scheme, answers `403` with `{"detail": "Authentication credentials were not provided."}`. A wrong key can't be mocked, since the mock accepts any credentials.
@@ -29,14 +29,15 @@ Notes on the upstream page `upstream/latest/basics.txt` (authentication, status 
 
   | Request | Status | Body |
   | --- | --- | --- |
-  | `GET /api/v1/at/2019/user/settings/` (a year bookamat offers; the user never had a 2019 package) | `403` | `{"detail": "No active package."}` |
+  | `GET /api/v1/at/2019/user/settings/` (a year bookamat offers; the user never had a 2019 package); the same for 2027, requested on 2026-12-31 | `403` | `{"detail": "No active package."}` |
   | `GET /api/v1/at/1980/user/settings/` (a year outside the offered range) | `404` | `{"detail": "Not found."}` |
+  | `GET /api/v1/at/2017/user/settings/`, the same for 2016 (outside the range too, although bookamat once offered packages from 2015 on) | `404` | `{"detail": "Not found."}` |
 
-- **Verified:** 2026-12-27, run by the maintainer via VS Code REST Client, with valid credentials. Only on `user/settings/`; other resources under the prefix probably answer the same.
-- **Reading:** a year bookamat offers but the user has no active package for is `403` "No active package."; a year it doesn't offer reaches no view (the `404` has no `Allow` header), so Django REST Framework's generic "Not found." answers. Where the offered years end is unknown.
+- **Verified:** 2026-12-27, run by the maintainer via VS Code REST Client, with valid credentials; 2016, 2017 and 2027 on 2026-12-31, the same way (`http/basics.http`). Only on `user/settings/`; other resources under the prefix probably answer the same.
+- **Reading:** a year bookamat offers but the user has no active package for is `403` "No active package."; a year it doesn't offer reaches no view (the `404` has no `Allow` header), so Django REST Framework's generic "Not found." answers. The first offered year is 2018 or 2019. The next year is offered before it starts; 2028 wasn't on 2026-12-03 (below).
 - **Before 2026-12-21:** `403` "Inactive user." for 2019, and bookamat's HTML page "Seite nicht gefunden" (`404`, `text/html; charset=utf-8`) for 1980 and for 2028. Verified 2026-12-03, run by the maintainer via VS Code REST Client. 2028 hasn't been requested since; it probably still answers like 1980.
 - **In the client:** `api:403` and `api:404`, each with bookamat's message. `list_user_settings` never asks for such a package: it checks the Accounts first.
-- **In `bookamate-mock`:** a package without an Account answers `403` "No active package." for the years 2015 to the newest Account's, and `404` "Not found." for any other. Both bounds are assumptions, since upstream no longer names 2015. An unknown URL answers `501` instead, so a test notices what isn't mocked.
+- **In `bookamate-mock`:** a package without an Account answers `403` "No active package." for the years 2015 to the newest Account's, and `404` "Not found." for any other. Both bounds are assumptions, since upstream no longer names 2015; both differ from live, which answers `404` for 2016 and 2017 and `403` for the year after the newest Account's (2027). An unknown URL answers `501` instead, so a test notices what isn't mocked.
 - **Reported upstream:** #32, section 2.
 - **Upstream since 2026-12-21:** "Statuscodes" documents `403` for a missing active year package. The changelog says a missing package now answers "No active package." (`403` unchanged), and an invalid year or unknown URL a `404` "mit einer Fehlermeldung im Format JSON (bisher HTML)". Neither page gives the JSON body. "Authentifizierung" no longer says "ab 2015".
 
@@ -46,7 +47,7 @@ Notes on the upstream page `upstream/latest/basics.txt` (authentication, status 
 
 - **Upstream:** `basics.txt`, "Statuscodes", documents `404` for a resource that doesn't exist, without a body; `changelog.txt` (2026-12-21) announces a JSON message for an invalid year or unknown URL only, and `tags.txt` and `general.txt` don't mention `404`.
 - **Live:** `GET /api/v1/at/2026/preferences/tags/1/`, an id the user has no tag for, answers `404` with `{"detail": "No Tag matches the given query."}`, `Content-Type: application/json`.
-- **Verified:** 2026-12-27, run by the maintainer via VS Code REST Client, with valid credentials. Only on tags.
+- **Verified:** 2026-12-27, run by the maintainer via VS Code REST Client, with valid credentials; again on 2026-12-31 (`http/basics.http`). Only on tags.
 - **Reading:** the message of Django's `get_object_or_404`, `No <Model> matches the given query.`, with the name of bookamat's model. The model names of the other resources are unknown.
 - **In the client:** `api:404` with bookamat's message.
 - **In `bookamate-mock`:** every detail and download URL answers this body for an unknown id. Every model name but `Tag` is an assumption, named after the resource (e.g. `Booking`, `CostCentre`).
