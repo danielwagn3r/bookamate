@@ -49,7 +49,7 @@ Authorization: ApiKey {{username}}:{{apikey}}
 Accept: application/json
 
 ### A filter with an invalid value
-# Expected: 400, "date_from": "Enter a valid date."
+# Expected: 400, {"date_from": ["Enter a valid date."]}
 # bookings.md, "Invalid filter values: 400"
 # @name bookingsInvalidFilter
 GET {{bookings}}/?date_from=abc
