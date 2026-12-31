@@ -3,8 +3,8 @@
 #
 # Needs a REST Client environment (live or mock) in your VS Code settings and the root .env:
 # README.md, "Credentials during development".
-# Checked live on 2026-12-31, all as expected; bookingsList only by two bookings of another
-# answer. Its comment combines upstream, our notes and the probe.
+# Checked live on 2026-12-31, all as expected. The comment of bookingsList combines upstream, our
+# notes and the probe: one page doesn't show every value.
 # Never commit an answer from live: it holds real booking data.
 
 @username = {{$dotenv %username_key}}
@@ -13,12 +13,13 @@
 
 
 ### Booked bookings
-# Expected: 200, 10 results per page by date, title and document number. Worth a look:
+# Expected: 200, 10 results per page by date, title (ignoring case) and document
+# number. Worth a look:
 #   status                       "1" (booked) only
 #   document_number              "<month>-<number>"
 #   date_invoice, date_delivery, date_order   "YYYY-MM-DD" or null
 #   costcentre                   {id, name} or null
-#   vatin, country, description  "" when empty, never null
+#   vatin, country, description  "" when empty, never null; vatin and country independently
 #   amounts[].group              "1" income, "2" expense
 #   amounts[] amounts, percentages   strings with two decimals; amounts can be negative
 #   amounts[].country_dep, country_rec   "" or the code of an EU country, AT included
