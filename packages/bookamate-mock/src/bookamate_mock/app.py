@@ -32,6 +32,7 @@ from bookamate_mock._attachments import BOOKING_ATTACHMENTS, INVENTORY_ATTACHMEN
 from bookamate_mock._bookings import BOOKING_TAGS, BOOKINGS, initial_bookings
 from bookamate_mock._configuration import CONFIGURATION_MODELS, initial_configuration
 from bookamate_mock._inventories import INVENTORIES, INVENTORY_TAGS, initial_inventories
+from bookamate_mock._reports import InvalidParameter, e1a, u1, uva, zm
 from bookamate_mock._select import NotMocked, Selection, assignments, select
 
 # basics.txt, "Prefixes": ``/api/<api-version>/``, then ``<country>/<year>/``.
@@ -411,7 +412,42 @@ def create_app() -> FastAPI:
     ) -> Response:
         return _detail(state.package("inventories", country, year), id, "Inventory")
 
+    # reports.txt, one section per report: a single object, not paginated.
+    for name in _REPORTS:
+        _add_report(app, state, name)
+
     return app
+
+
+# The parts of reports.txt's paths, /reports/uva/ and so on.
+_REPORTS = ("uva", "u1", "zm", "e1a")
+
+
+def _add_report(app: FastAPI, state: MockState, name: str) -> None:
+    """Serve ``/reports/<name>/``.
+
+    basics.txt, "Fehlermeldungen": a refused period or filter answers ``400``, keyed by field.
+
+    MOCK ONLY: ``501`` for a parameter the report doesn't document.
+    """
+
+    @app.get(f"{API_PREFIX}/{{country}}/{{year}}/reports/{name}/")
+    async def get_report(  # pyright: ignore[reportUnusedFunction]
+        request: Request, country: str, year: int
+    ) -> Response:
+        # Also refuses a package the user has no access to, before looking at the query.
+        costcentres = state.configuration_list(country, year, "preferences/costcentres/")
+        tags = state.configuration_list(country, year, "preferences/tags/")
+        params = request.query_params
+        try:
+            if name == "e1a":
+                ids = [item["id"] for item in costcentres], [item["id"] for item in tags]
+                return JSONResponse(e1a(year, params, *ids))
+            return JSONResponse({"uva": uva, "u1": u1, "zm": zm}[name](year, params))
+        except InvalidParameter as error:
+            return JSONResponse({error.field: [error.message]}, status_code=400)
+        except NotMocked as error:
+            return JSONResponse({"detail": f"not mocked: {error}"}, status_code=501)
 
 
 def _add_configuration_list(app: FastAPI, state: MockState, path: str, model: str) -> None:

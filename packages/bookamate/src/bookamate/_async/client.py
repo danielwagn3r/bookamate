@@ -28,6 +28,7 @@ from bookamate._async.resources.exemptions import Exemptions
 from bookamate._async.resources.foreign_business_bases import ForeignBusinessBases
 from bookamate._async.resources.inventories import Inventories, InventoryTags
 from bookamate._async.resources.purchasetax_accounts import PurchaseTaxAccounts
+from bookamate._async.resources.reports import Reports
 from bookamate._async.resources.settings import Settings
 from bookamate._async.resources.tags import Tags
 from bookamate._settings import BookamateSettings, env_name
@@ -74,6 +75,8 @@ class AsyncAccountClient:
         """The tags assigned to the Account's inventories (Anlagentags)."""
         self.inventory_attachments = InventoryAttachments(transport, self._paths)
         """The files attached to the Account's inventories (Anlagenanhänge)."""
+        self.reports = Reports(transport, self._paths)
+        """The tax returns bookamat calculates from the bookings (Reports: UVA, U1, ZM, E1a)."""
         self.exemptions = Exemptions(transport, self._paths)
         """The Account's tax exemptions (Freibeträge), one item."""
         self.predefined_cost_accounts = PredefinedCostAccounts(transport, self._paths)

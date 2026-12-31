@@ -32,12 +32,16 @@ from bookamate.models import (
     BookingAttachmentDownload,
     BookingFilters,
     BookingOrdering,
+    E1aReport,
     Inventory,
     InventoryAttachment,
     InventoryAttachmentDownload,
     InventoryFilters,
     InventoryOrdering,
     Setting,
+    U1Report,
+    UvaReport,
+    ZmReport,
 )
 from mcp.server.mcpserver import Context, MCPServer
 from mcp.types import (
@@ -284,6 +288,58 @@ class DownloadResult(TypedDict):
 
     context: AccountContext
     data: DownloadData
+
+
+class UvaData(TypedDict):
+    """One UVA."""
+
+    report: UvaReport
+
+
+class UvaResult(TypedDict):
+    """The package, then its UVA."""
+
+    context: AccountContext
+    data: UvaData
+
+
+class U1Data(TypedDict):
+    """One U1."""
+
+    report: U1Report
+
+
+class U1Result(TypedDict):
+    """The package, then its U1."""
+
+    context: AccountContext
+    data: U1Data
+
+
+class ZmData(TypedDict):
+    """One ZM."""
+
+    report: ZmReport
+
+
+class ZmResult(TypedDict):
+    """The package, then its ZM."""
+
+    context: AccountContext
+    data: ZmData
+
+
+class E1aData(TypedDict):
+    """One E1a."""
+
+    report: E1aReport
+
+
+class E1aResult(TypedDict):
+    """The package, then its E1a."""
+
+    context: AccountContext
+    data: E1aData
 
 
 class RefreshData(TypedDict):
@@ -767,6 +823,142 @@ async def download_attachment(
         )
 
     return await run(ctx, build)
+
+
+Month = Annotated[
+    int | None,
+    Field(ge=1, le=12, description="Only this month, 1 to 12. Not together with `quarter`."),
+]
+"""The ``month`` parameter of ``get_uva_report`` and ``get_zm_report``."""
+
+Quarter = Annotated[
+    int | None,
+    Field(ge=1, le=4, description="Only this quarter, 1 to 4. Not together with `month`."),
+]
+"""The ``quarter`` parameter of ``get_uva_report`` and ``get_zm_report``."""
+
+
+async def run_report(
+    ctx: SessionContext,
+    year: int | None,
+    country: str | None,
+    read: Callable[[AsyncAccountClient], Awaitable[UvaReport | U1Report | ZmReport | E1aReport]],
+) -> CallToolResult:
+    """Build a report tool's result: the package, then the report ``read`` returns.
+
+    A combination the client refuses (``ValueError``) becomes a tool execution error.
+    Caught here only, not in ``run()``: elsewhere a ``ValueError`` can be a bug, or a
+    settings error whose text shouldn't reach the model.
+    """
+
+    async def build(client: AsyncClient) -> dict[str, Any]:
+        package, context = await resolved_package(ctx, client, year, country)
+        try:
+            report = await read(package)
+        except ValueError as error:
+            raise BookamatError("client:invalid_argument", str(error)) from error
+        return {"context": context, "data": {"report": report.model_dump(mode="json")}}
+
+    return await run(ctx, build)
+
+
+@mcp.tool(title="Get the bookamat UVA report", annotations=READ_ONLY)
+async def get_uva_report(
+    ctx: SessionContext,
+    month: Month = None,
+    quarter: Quarter = None,
+    year: Year = None,
+    country: Country = None,
+) -> Annotated[CallToolResult, UvaResult]:
+    """Get the advance VAT return (Umsatzsteuervoranmeldung, UVA) of one bookamat package.
+
+    Pass `month` or `quarter` for one period; without either, the report covers the whole
+    year. How often the user files it is `purchasetax_range` in their Settings
+    (`list_user_settings`): "1" monthly, "2" quarterly.
+
+    bookamat calculates the figures from the user's bookings. `index_022` is the form's
+    figure (Kennzahl) 022, `index_022_tax` its tax; `index_095_tax` is the VAT payable, or if
+    negative the credit. Amounts are decimal strings in euros; a figure the package's year
+    doesn't have is `null`. `context` names the package used. Always read fresh from bookamat,
+    never cached.
+    """
+    return await run_report(
+        ctx, year, country, lambda package: package.reports.uva(month=month, quarter=quarter)
+    )
+
+
+@mcp.tool(title="Get the bookamat U1 report", annotations=READ_ONLY)
+async def get_u1_report(
+    ctx: SessionContext, year: Year = None, country: Country = None
+) -> Annotated[CallToolResult, U1Result]:
+    """Get the annual VAT return (Umsatzsteuererklärung, U1) of one bookamat package.
+
+    Always for the whole year; for a month or quarter, use `get_uva_report`.
+
+    bookamat calculates the figures from the user's bookings. `index_022` is the form's
+    figure (Kennzahl) 022, `index_022_tax` its tax; `index_095_tax` is the VAT payable, or if
+    negative the credit. `chambercontribution` says whether the user has to pay the chamber
+    contribution (Kammerumlage). Amounts are decimal strings in euros; a figure the package's
+    year doesn't have is `null`. `context` names the package used. Always read fresh from
+    bookamat, never cached.
+    """
+    return await run_report(ctx, year, country, lambda package: package.reports.u1())
+
+
+@mcp.tool(title="Get the bookamat ZM report", annotations=READ_ONLY)
+async def get_zm_report(
+    ctx: SessionContext,
+    month: Month = None,
+    quarter: Quarter = None,
+    year: Year = None,
+    country: Country = None,
+) -> Annotated[CallToolResult, ZmResult]:
+    """Get the recapitulative statement (Zusammenfassende Meldung, ZM) of one bookamat package.
+
+    It lists the sales to businesses in other EU countries, one entry per VAT number and kind
+    (goods or services). Pass `month` or `quarter` for one period; without either, the report
+    covers the whole year. How often the user files it is `ic_report_range` in their Settings
+    (`list_user_settings`): "1" monthly, "2" quarterly.
+
+    `amount` is a string of whole euros. `purchasetax_account` is the id of one of the user's
+    purchase tax accounts; `lookup_configuration` with `kind` "purchasetax_accounts" gives its
+    name. `context` names the package used. Always read fresh from bookamat, never cached.
+    """
+    return await run_report(
+        ctx, year, country, lambda package: package.reports.zm(month=month, quarter=quarter)
+    )
+
+
+@mcp.tool(title="Get the bookamat E1a report", annotations=READ_ONLY)
+async def get_e1a_report(
+    ctx: SessionContext,
+    costcentre: Annotated[
+        int | None,
+        Field(description="Only the bookings of this cost centre's id. Not together with `tag`."),
+    ] = None,
+    tag: Annotated[
+        int | None,
+        Field(description="Only the bookings with this tag's id. Not together with `costcentre`."),
+    ] = None,
+    year: Year = None,
+    country: Country = None,
+) -> Annotated[CallToolResult, E1aResult]:
+    """Get the income tax return's annex (Einkommensteuererklärung, E1a) of one bookamat package.
+
+    Income, expenses and profit of the self-employed, always for the whole year; for
+    everything, or for one cost centre or tag. `lookup_configuration` gives their ids (`kind`
+    "cost_centres" or "tags"). bookamat accepts only cost centres and tags the user activated
+    for filtering in reports, and doesn't show which ones are: for any other it answers
+    "object does not exist", even if the cost centre or tag exists.
+
+    bookamat calculates the figures from the user's bookings. `index_9040` is the form's
+    figure (Kennzahl) 9040; `total` is the taxable profit, or if negative the loss. Amounts
+    are decimal strings in euros; a figure the package's year doesn't have is `null`.
+    `context` names the package used. Always read fresh from bookamat, never cached.
+    """
+    return await run_report(
+        ctx, year, country, lambda package: package.reports.e1a(costcentre=costcentre, tag=tag)
+    )
 
 
 @mcp.tool(

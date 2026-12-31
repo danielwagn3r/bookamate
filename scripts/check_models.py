@@ -10,6 +10,8 @@ list and detail URL:
   the model lacks, read-only or not, types that don't fit, and a ``max_length`` the
   model declares differently.
 
+Each report, a single object, is compared with its GET body alone.
+
 A writable field that no GET answer sends is write-only (OPTIONS can't say so), e.g. an
 attachment's ``file``: if the model lacks it, it is named in a line of its own instead
 of counted as a difference. Without GET answers it is compared like any other field.
@@ -36,7 +38,7 @@ from typing import Any, Literal, Union, cast, get_args, get_origin
 
 from annotated_types import MaxLen
 from bookamate import Client
-from bookamate._sync._resource import ReadableResource
+from bookamate._sync._resource import ReadableResource, SingleObject
 from bookamate.models._base import Response
 from probe_layout import merge_page, read_page
 from pydantic import BaseModel
@@ -59,6 +61,16 @@ def resources() -> list[ReadableResource[Response]]:
             for value in vars(holder).values()
             if isinstance(value, ReadableResource)
         ]
+    finally:
+        client.close()
+
+
+def reports() -> list[SingleObject[Response]]:
+    """Every report of the Account view, found by type."""
+    client = Client(username="check", api_key="check", base_url="http://localhost/")
+    try:
+        found = vars(client.account("at", 2000).reports).values()
+        return [value for value in found if isinstance(value, SingleObject)]
     finally:
         client.close()
 
@@ -290,6 +302,15 @@ def _type_name(annotation: Any) -> str:
     return getattr(annotation, "__name__", None) or str(annotation)
 
 
+def print_result(title: str, lines: list[str]) -> int:
+    """Print how ``title`` compares; return the number of differences."""
+    if lines:
+        print(f"{title}:", *lines, sep="\n")
+    else:
+        print(f"{title}: matches")
+    return len(lines)
+
+
 def main() -> int:
     """Compare the models with the probe; return 1 if any differ, 2 without a probe."""
     parser = argparse.ArgumentParser(description=(__doc__ or "").split("\n\n")[0])
@@ -318,14 +339,20 @@ def main() -> int:
             {line for fields in shapes for line in compare(resource.model, fields)}
             | set(compare_write(resource.model, schema, write_only_fields))
         )
-        if lines:
-            differences += len(lines)
-            print(f"{title}:", *lines, sep="\n")
-        else:
-            print(f"{title}: matches")
+        differences += print_result(title, lines)
         if write_only_fields:
             names = ", ".join(map(repr, sorted(write_only_fields)))
             print(f"  write-only per OPTIONS and GET: {names}")
+    for report in reports():
+        path = PACKAGE_PREFIX.sub("", report.path)
+        title = f"/{path} ({report.model.__name__})"
+        answer = as_dict(probe.get(f"/{path}", {}).get("GET")) or {}
+        shapes = objects_in(answer.get("body")) if answer.get("status") == 200 else []
+        if not shapes:
+            print(f"{title}: not in the probe; not compared")
+            continue
+        lines = sorted({line for fields in shapes for line in compare(report.model, fields)})
+        differences += print_result(title, lines)
     return 1 if differences else 0
 
 

@@ -45,6 +45,7 @@ from bookamate.models.inventories import (
     InventoryTagOrdering,
 )
 from bookamate.models.pagination import ListResponse
+from bookamate.models.reports import E1aReport, U1Report, UvaReport, ZmEntry, ZmReport
 from bookamate.models.settings import AccountingMethod, ReportingPeriod, Setting, UserGroup
 
 __all__ = [
@@ -69,6 +70,7 @@ __all__ = [
     "CostCentre",
     "DeductibilityType",
     "Depreciation",
+    "E1aReport",
     "Exemption",
     "ForeignBusinessBase",
     "ForeignBusinessBaseReference",
@@ -88,5 +90,9 @@ __all__ = [
     "ReportingPeriod",
     "Setting",
     "Tag",
+    "U1Report",
     "UserGroup",
+    "UvaReport",
+    "ZmEntry",
+    "ZmReport",
 ]

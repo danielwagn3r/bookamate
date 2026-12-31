@@ -49,3 +49,18 @@ Totals per item of a resource, for the whole year or one month. The client doesn
 | Steuerkonten | `steuerkonten/alle-monate/` | `steuerkonten/<month>/` |
 | Kostenstellen | `kostenstellen/alle-monate/` | `kostenstellen/<month>/` |
 | Tags | `tags/alle-monate/` | `tags/<month>/` |
+
+## Reports
+
+The pages of the tax reports, as the maintainer saw them on 2026-12-27. A quarter is given as its first and last month (`1/3/`). The client doesn't link to them yet.
+
+| Web UI | Whole year | Quarter or month | In the API |
+| --- | --- | --- | --- |
+| UVA (U30) | `report/umsatzsteuer/alle-monate/` | quarter: `report/umsatzsteuer/1/3/`; single month: not available | yes |
+| U1 | `report/u1/` | none | yes |
+| ZM (U13) | not available | quarter: `report/zusammenfassende-meldung/1/3/` | yes |
+| E1a/E6a | `report/einkommensteuer/e1a/` | none | yes |
+| EU-OSS | not recorded | quarter: `report/euoss/1/3/` | no |
+| IOSS | not recorded | month: `report/ioss/5` | no |
+| EU-KU | not recorded | quarter: `report/euku/7/9/` | no |
+| Kammerumlage | `report/kammerumlage/alle-monate/` | quarter: `report/kammerumlage/1/3/` | no |

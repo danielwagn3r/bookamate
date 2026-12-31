@@ -6,6 +6,8 @@ A declaration names its path, relative to the API root (including the Account's
 implemented here once.
 """
 
+from collections.abc import Mapping
+
 from bookamate._errors import parse_response
 from bookamate._sync._pagination import Page, check_paging, fetch_page
 from bookamate._sync._transport import Transport
@@ -88,4 +90,33 @@ class ReadableResource[T: Response]:
                 model (``client:invalid_response``).
         """
         response = self._transport.get(f"{self._path}{id}/")
+        return parse_response(self._model, response)
+
+
+class SingleObject[T: Response]:
+    """A path that answers with one object, neither a list nor read by id, e.g. a report."""
+
+    def __init__(self, transport: Transport, path: str, model: type[T]) -> None:
+        self._transport = transport
+        self._path = path
+        self._model = model
+
+    @property
+    def path(self) -> str:
+        """The path relative to the API root, e.g. ``"at/2026/reports/uva/"``."""
+        return self._path
+
+    @property
+    def model(self) -> type[T]:
+        """The model the object is parsed into."""
+        return self._model
+
+    def get(self, params: Mapping[str, str | int]) -> T:
+        """Return the object, asked for with ``params`` as the query.
+
+        Raises:
+            BookamatError: If bookamat answers with an error status (``api:<status>``),
+                or with an answer that doesn't fit the model (``client:invalid_response``).
+        """
+        response = self._transport.get(self._path, params=params)
         return parse_response(self._model, response)

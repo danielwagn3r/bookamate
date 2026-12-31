@@ -55,6 +55,12 @@ CALLS: list[tuple[str, dict[str, Any]]] = [
     ("get_attachment", {"kind": "inventory", "id": 8914}),
     ("download_attachment", {"id": 8905}),
     ("download_attachment", {"kind": "inventory", "id": 8914}),
+    ("get_uva_report", {}),
+    ("get_uva_report", {"year": 2024, "month": 2}),
+    ("get_u1_report", {}),
+    ("get_zm_report", {}),
+    ("get_e1a_report", {}),
+    ("get_e1a_report", {"year": 2024, "tag": 5684}),
     ("refresh_configuration", {}),
     *[("lookup_configuration", {"kind": kind}) for kind in get_args(ConfigurationKind)],
 ]

@@ -109,3 +109,27 @@ def test_a_field_some_get_answer_sends_is_compared_as_before(
     assert LACKS_FILE in report
     assert WRITE_ONLY_FILE not in report
     assert code == 1
+
+
+def test_a_report_is_compared_as_a_single_object(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    # A ZM as the maintainer's probe of 2026-12-26 recorded it, plus a field the model lacks.
+    shape = {
+        "date_from": "string (date)",
+        "date_until": "string (date)",
+        "results": {"list": None},
+        "corrected": "boolean",
+    }
+    page: dict[str, Any] = {
+        "/reports/zm/": {"GET": {"status": 200, "headers": {}, "body": {"object": shape}}}
+    }
+    folder = write_folder(tmp_path, "probe", page_files({"reports": page}))
+    monkeypatch.setattr(sys, "argv", ["check_models.py", "--probe", str(folder)])
+
+    code = main()
+
+    report = capsys.readouterr().out
+    assert "/reports/zm/ (ZmReport):\n  bookamat sends 'corrected' (boolean)" in report
+    assert "/reports/uva/ (UvaReport): not in the probe; not compared" in report
+    assert code == 1

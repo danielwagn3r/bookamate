@@ -1,0 +1,116 @@
+# Reports: UVA, U1, ZM and E1a (upstream reports.txt; our notes in docs/bookamat-api/reports.md).
+# GET only, so every request here is safe against the live account.
+#
+# Needs a REST Client environment (live or mock) in your VS Code settings and the root .env:
+# README.md, "Credentials during development".
+#
+# "Expected" is what upstream documents. Checked live on 2026-12-27, e1aCostcentre and
+# e1aTag on 2026-12-30, all as expected.
+# Never commit an answer from live: it holds real figures.
+
+@username = {{$dotenv %username_key}}
+@apikey = {{$dotenv %api_key_key}}
+@reports = {{base_url}}/{{country}}/{{year}}/reports
+
+
+### UVA for a quarter
+# Expected: 200; date_from and date_until are the quarter's first and last day.
+# reports.txt, "Zeitraum"
+# @name uvaQuarter
+GET {{reports}}/uva/?quarter=1
+Authorization: ApiKey {{username}}:{{apikey}}
+Accept: application/json
+
+### UVA with month and quarter together
+# Expected: 400, "month": "Use either month or quarter, not both."
+# reports.txt, "Zeitraum"
+# @name uvaMonthAndQuarter
+GET {{reports}}/uva/?month=1&quarter=1
+Authorization: ApiKey {{username}}:{{apikey}}
+Accept: application/json
+
+### UVA for a month that doesn't exist
+# Expected: 400, "month": "\"13\" is not a valid month (1-12)."
+# reports.txt, "Zeitraum"
+# @name uvaInvalidMonth
+GET {{reports}}/uva/?month=13
+Authorization: ApiKey {{username}}:{{apikey}}
+Accept: application/json
+
+### UVA for a quarter that doesn't exist
+# Expected: 400, "quarter": "\"5\" is not a valid quarter (1-4)."
+# reports.txt, "Zeitraum"
+# @name uvaInvalidQuarter
+GET {{reports}}/uva/?quarter=5
+Authorization: ApiKey {{username}}:{{apikey}}
+Accept: application/json
+
+### ZM for a whole year with sales to other EU countries
+# Expected: 200; results holds entries of vatin (string), amount (string, whole euros),
+# service (boolean) and purchasetax_account (integer).
+# reports.txt, "Zusammenfassende Meldung (ZM)"
+# @name zmYear
+# @prompt zm_year A year with sales to other EU countries
+GET {{base_url}}/{{country}}/{{zm_year}}/reports/zm/
+Authorization: ApiKey {{username}}:{{apikey}}
+Accept: application/json
+
+### E1a for one cost centre
+# Expected: 200; costcentre is the id (integer), tag is null.
+# reports.txt, "Einkommensteuererklärung (E1a)"
+# @name e1aCostcentre
+# @prompt costcentre Id of a cost centre activated for filtering in reports
+GET {{reports}}/e1a/?costcentre={{costcentre}}
+Authorization: ApiKey {{username}}:{{apikey}}
+Accept: application/json
+
+### E1a for one tag
+# Expected: 200; tag is the id (integer), costcentre is null.
+# reports.txt, "Einkommensteuererklärung (E1a)"
+# @name e1aTag
+# @prompt tag Id of a tag activated for filtering in reports
+GET {{reports}}/e1a/?tag={{tag}}
+Authorization: ApiKey {{username}}:{{apikey}}
+Accept: application/json
+
+### E1a with cost centre and tag together
+# Expected: 400, "costcentre": "Use either costcentre or tag, not both."
+# reports.txt, "Einkommensteuererklärung (E1a)"
+# @name e1aCostcentreAndTag
+GET {{reports}}/e1a/?costcentre=1&tag=1
+Authorization: ApiKey {{username}}:{{apikey}}
+Accept: application/json
+
+### E1a for a cost centre that doesn't exist
+# Expected: 400, "costcentre": "Invalid pk \"1\" - object does not exist."
+# reports.txt, "Einkommensteuererklärung (E1a)"
+# @name e1aUnknownCostcentre
+GET {{reports}}/e1a/?costcentre=1
+Authorization: ApiKey {{username}}:{{apikey}}
+Accept: application/json
+
+### E1a for a tag that doesn't exist
+# Expected: 400, "tag": "Invalid pk \"1\" - object does not exist."
+# reports.txt, "Einkommensteuererklärung (E1a)"
+# @name e1aUnknownTag
+GET {{reports}}/e1a/?tag=1
+Authorization: ApiKey {{username}}:{{apikey}}
+Accept: application/json
+
+### UVA of a package before 2025
+# Expected: 200 without index_124, index_124_tax, index_125 and index_125_tax (from 2026 on).
+# reports.txt, "Umsatzsteuervoranmeldung (UVA)"
+# @name uvaOlderPackage
+# @prompt older_year A year before 2025 with a package
+GET {{base_url}}/{{country}}/{{older_year}}/reports/uva/
+Authorization: ApiKey {{username}}:{{apikey}}
+Accept: application/json
+
+### E1a of a package before 2025
+# Expected: 200 without index_9344 and index_9345 (2025 and 2026 only).
+# reports.txt, "Einkommensteuererklärung (E1a)"
+# @name e1aOlderPackage
+# @prompt older_year A year before 2025 with a package
+GET {{base_url}}/{{country}}/{{older_year}}/reports/e1a/
+Authorization: ApiKey {{username}}:{{apikey}}
+Accept: application/json
