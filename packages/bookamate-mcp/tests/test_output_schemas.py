@@ -94,7 +94,7 @@ async def test_the_output_validates_against_the_output_schema_with_formats(
 
 
 @pytest.mark.anyio
-@pytest.mark.parametrize("model", ["LinkedBooking"])
+@pytest.mark.parametrize("model", ["LinkedBooking", "LinkedInventory"])
 async def test_the_output_schemas_describe_the_web_link(model: str) -> None:
     async with Client(mcp) as client:
         tools = (await client.list_tools()).tools

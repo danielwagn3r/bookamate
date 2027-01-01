@@ -110,8 +110,8 @@ configuration. They can't create, change or delete anything.
 - Filters take ids, not names. Find the id of a tag, cost centre, bank account or cost
   account with `lookup_configuration` first, for the same `year` and `country`: ids can
   differ between packages.
-- When you mention a booking, link it with its `web_url`, unless that is `null`: it opens
-  the booking in bookamat's web UI. Don't make up such addresses yourself.
+- When you mention a booking or an inventory, link it with its `web_url`, unless that is
+  `null`: it opens the item in bookamat's web UI. Don't make up such addresses yourself.
 - For tax figures, use the report tools instead of adding up bookings: bookamat
   calculates them by the form's rules.
 - Packages, settings and other configuration are cached for up to 15 minutes. If the user
@@ -260,10 +260,16 @@ class BookingResult(TypedDict):
     data: BookingData
 
 
+class LinkedInventory(Inventory):
+    """An asset written off over several years (Anlage), with a link to its page."""
+
+    web_url: WebUrl
+
+
 class InventoriesData(TypedDict):
     """One page of inventories."""
 
-    inventories: list[Inventory]
+    inventories: list[LinkedInventory]
 
 
 class InventoriesResult(TypedDict):
@@ -276,7 +282,7 @@ class InventoriesResult(TypedDict):
 class InventoryData(TypedDict):
     """One inventory."""
 
-    inventory: Inventory
+    inventory: LinkedInventory
 
 
 class InventoryResult(TypedDict):
@@ -452,7 +458,7 @@ async def resolved_package(
 
 
 def linked(
-    item: Booking, context: AccountContext, item_web_url: Callable[[int], str]
+    item: Booking | Inventory, context: AccountContext, item_web_url: Callable[[int], str]
 ) -> dict[str, Any]:
     """``item`` as JSON-compatible data, with its ``web_url``: ``None`` without a Subdomain."""
     web_url = item_web_url(item.id) if context["subdomain"] is not None else None
@@ -695,7 +701,11 @@ async def list_inventories(
         found = await inventories.list(ordering=ordering, limit=limit, page=page, **(filters or {}))
         return {
             "context": {**context, **page_context(found)},
-            "data": {"inventories": [item.model_dump(mode="json") for item in found.results]},
+            "data": {
+                "inventories": [
+                    linked(item, context, inventories.item_web_url) for item in found.results
+                ]
+            },
         }
 
     return await run(ctx, build)
@@ -725,7 +735,10 @@ async def get_inventory(
     async def build(client: AsyncClient) -> dict[str, Any]:
         package, context = await resolved_package(ctx, client, year, country)
         inventory = await package.inventories.get(id)
-        return {"context": context, "data": {"inventory": inventory.model_dump(mode="json")}}
+        return {
+            "context": context,
+            "data": {"inventory": linked(inventory, context, package.inventories.item_web_url)},
+        }
 
     return await run(ctx, build)
 

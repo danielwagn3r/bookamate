@@ -45,7 +45,7 @@ async def test_instructions_look_ids_up_in_the_same_package() -> None:
 
 
 @pytest.mark.anyio
-async def test_instructions_ask_to_link_bookings_with_their_web_url() -> None:
+async def test_instructions_ask_to_link_bookings_and_inventories_with_their_web_url() -> None:
     instructions, _ = await instructions_and_tools()
 
-    assert "When you mention a booking, link it with its `web_url`" in instructions
+    assert "When you mention a booking or an inventory, link it with its `web_url`" in instructions
