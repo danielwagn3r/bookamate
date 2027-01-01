@@ -34,6 +34,30 @@
         {
           "name": "BOOKAMATE_SUBDOMAIN",
           "description": "Your subdomain, as in https://<subdomain>.bookamat.com/, for links into the web UI"
+        },
+        {
+          "name": "BOOKAMATE_RETRY_ATTEMPTS",
+          "description": "Attempts per request, the first included",
+          "format": "number",
+          "default": "3"
+        },
+        {
+          "name": "BOOKAMATE_RETRY_TIMEOUT",
+          "description": "Seconds all attempts of one request may take",
+          "format": "number",
+          "default": "30"
+        },
+        {
+          "name": "BOOKAMATE_CONNECT_TIMEOUT",
+          "description": "Seconds to wait for a connection",
+          "format": "number",
+          "default": "5"
+        },
+        {
+          "name": "BOOKAMATE_READ_TIMEOUT",
+          "description": "Seconds to wait for an answer",
+          "format": "number",
+          "default": "30"
         }
       ]
     },
@@ -58,6 +82,30 @@
         {
           "name": "BOOKAMATE_SUBDOMAIN",
           "description": "Your subdomain, as in https://<subdomain>.bookamat.com/, for links into the web UI"
+        },
+        {
+          "name": "BOOKAMATE_RETRY_ATTEMPTS",
+          "description": "Attempts per request, the first included",
+          "format": "number",
+          "default": "3"
+        },
+        {
+          "name": "BOOKAMATE_RETRY_TIMEOUT",
+          "description": "Seconds all attempts of one request may take",
+          "format": "number",
+          "default": "30"
+        },
+        {
+          "name": "BOOKAMATE_CONNECT_TIMEOUT",
+          "description": "Seconds to wait for a connection",
+          "format": "number",
+          "default": "5"
+        },
+        {
+          "name": "BOOKAMATE_READ_TIMEOUT",
+          "description": "Seconds to wait for an answer",
+          "format": "number",
+          "default": "30"
         }
       ]
     }
