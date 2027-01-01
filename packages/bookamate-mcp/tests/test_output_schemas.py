@@ -67,10 +67,16 @@ CALLS: list[tuple[str, dict[str, Any]]] = [
 
 
 @pytest.mark.anyio
+@pytest.mark.parametrize("subdomain", ["no_subdomain", "example_subdomain"])
 @pytest.mark.parametrize(("tool", "arguments"), CALLS)
 async def test_the_output_validates_against_the_output_schema_with_formats(
-    bookamate_mock_env: dict[str, str], tool: str, arguments: dict[str, Any]
+    request: pytest.FixtureRequest,
+    bookamate_mock_env: dict[str, str],
+    tool: str,
+    arguments: dict[str, Any],
+    subdomain: str,
 ) -> None:
+    request.getfixturevalue(subdomain)
     async with Client(mcp) as client:
         listed_tools = (await client.list_tools()).tools
         schemas = {listed.name: listed.output_schema for listed in listed_tools}
@@ -85,6 +91,26 @@ async def test_the_output_validates_against_the_output_schema_with_formats(
     )
     errors = [f"{'/'.join(map(str, error.absolute_path))}: {error.message}" for error in found]
     assert errors == []
+
+
+@pytest.mark.anyio
+@pytest.mark.parametrize("model", ["LinkedBooking", "LinkedInventory"])
+async def test_the_output_schemas_describe_the_web_link(model: str) -> None:
+    async with Client(mcp) as client:
+        tools = (await client.list_tools()).tools
+
+    found = [
+        definitions[model]
+        for tool in tools
+        if model in (definitions := (tool.output_schema or {}).get("$defs", {}))
+    ]
+    assert len(found) == 2, "the list tool and the get tool"
+    for schema in found:
+        web_url = schema["properties"]["web_url"]
+        assert {option["type"] for option in web_url["anyOf"]} == {"string", "null"}
+        assert "web UI" in web_url["description"]
+        assert "`null` if the server has no subdomain" in web_url["description"]
+        assert "web_url" in schema["required"]
 
 
 def test_the_format_checks_reject_what_mcp_clients_reject() -> None:

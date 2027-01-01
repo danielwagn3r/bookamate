@@ -120,3 +120,55 @@ async def test_get_inventory_of_an_unknown_id_is_a_tool_error(
 
     assert result.is_error
     assert getattr(result.content[0], "text", "").startswith("api:404")
+
+
+@pytest.mark.anyio
+@pytest.mark.usefixtures("example_subdomain")
+async def test_inventories_link_to_their_page_without_another_request(
+    bookamate_mock: MockServer, bookamate_mock_env: dict[str, str]
+) -> None:
+    async with Client(mcp) as client:
+        listed = await client.call_tool("list_inventories")
+        got = await client.call_tool("get_inventory", {"id": 7896})
+
+    links = {i["id"]: i["web_url"] for i in structured(listed)["data"]["inventories"]}
+    assert links == {
+        7896: "https://example.bookamat.com/at/2026/anlage/7896/editieren/",
+        7897: "https://example.bookamat.com/at/2026/anlage/7897/editieren/",
+    }
+    assert structured(got)["data"]["inventory"]["web_url"] == links[7896]
+    assert len(inventory_requests(bookamate_mock)) == 2
+
+
+@pytest.mark.anyio
+@pytest.mark.usefixtures("example_subdomain")
+async def test_inventory_links_name_the_package_used(
+    bookamate_mock: MockServer, bookamate_mock_env: dict[str, str]
+) -> None:
+    accounts = bookamate_mock.state.accounts
+    accounts.append(
+        {**accounts[0], "id": 99, "country": "Deutschland", "year": 2025, "url": "/de/2025/"}
+    )
+    inventories = bookamate_mock.state.inventories
+    inventories["/de/2025/"] = [{**inventories["/at/2026/"][0], "id": 7500}]
+
+    async with Client(mcp) as client:
+        listed = await client.call_tool("list_inventories", {"year": 2025, "country": "de"})
+        got = await client.call_tool("get_inventory", {"id": 7500, "year": 2025, "country": "de"})
+
+    url = "https://example.bookamat.com/de/2025/anlage/7500/editieren/"
+    assert [i["web_url"] for i in structured(listed)["data"]["inventories"]] == [url]
+    assert structured(got)["data"]["inventory"]["web_url"] == url
+
+
+@pytest.mark.anyio
+@pytest.mark.usefixtures("no_subdomain")
+async def test_inventory_links_are_null_without_a_subdomain(
+    bookamate_mock_env: dict[str, str],
+) -> None:
+    async with Client(mcp) as client:
+        listed = await client.call_tool("list_inventories")
+        got = await client.call_tool("get_inventory", {"id": 7896})
+
+    assert [i["web_url"] for i in structured(listed)["data"]["inventories"]] == [None, None]
+    assert structured(got)["data"]["inventory"]["web_url"] is None

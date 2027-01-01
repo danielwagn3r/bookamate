@@ -23,7 +23,8 @@ async def test_instructions_name_only_existing_tools() -> None:
     named = set(re.findall(r"`([a-z]+(?:_[a-z0-9]+)+)`", instructions))
 
     assert named, "the instructions name no tool"
-    assert named <= {tool.name for tool in tools}
+    fields = {"web_url"}  # of the results, not tools
+    assert named - fields <= {tool.name for tool in tools}
 
 
 @pytest.mark.anyio
@@ -41,3 +42,10 @@ async def test_instructions_look_ids_up_in_the_same_package() -> None:
     instructions, _ = await instructions_and_tools()
 
     assert "for the same `year` and `country`: ids can differ between packages" in instructions
+
+
+@pytest.mark.anyio
+async def test_instructions_ask_to_link_bookings_and_inventories_with_their_web_url() -> None:
+    instructions, _ = await instructions_and_tools()
+
+    assert "When you mention a booking or an inventory, link it with its `web_url`" in instructions

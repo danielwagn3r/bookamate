@@ -195,6 +195,57 @@ async def test_get_booking_returns_a_booking_of_any_status_with_context(
 
 
 @pytest.mark.anyio
+@pytest.mark.usefixtures("example_subdomain")
+@pytest.mark.parametrize("kind", ["booked", "open", "deleted", "imported"])
+async def test_list_bookings_links_each_booking_to_its_page_without_another_request(
+    bookamate_mock: MockServer, bookamate_mock_env: dict[str, str], kind: str
+) -> None:
+    async with Client(mcp) as client:
+        result = await client.call_tool("list_bookings", {"kind": kind})
+
+    links = {b["id"]: b["web_url"] for b in structured(result)["data"]["bookings"]}
+    assert links
+    assert links == {
+        id: f"https://example.bookamat.com/at/2026/buchung/{id}/editieren/" for id in links
+    }
+    assert len(booking_requests(bookamate_mock)) == 1
+
+
+@pytest.mark.anyio
+@pytest.mark.usefixtures("example_subdomain")
+async def test_booking_links_name_the_package_used(
+    bookamate_mock: MockServer, bookamate_mock_env: dict[str, str]
+) -> None:
+    accounts = bookamate_mock.state.accounts
+    accounts.append(
+        {**accounts[0], "id": 99, "country": "Deutschland", "year": 2025, "url": "/de/2025/"}
+    )
+    bookings = bookamate_mock.state.bookings
+    bookings["/de/2025/"] = [{**bookings["/at/2026/"][0], "id": 6500}]
+
+    async with Client(mcp) as client:
+        listed = await client.call_tool("list_bookings", {"year": 2025, "country": "de"})
+        got = await client.call_tool("get_booking", {"id": 6500, "year": 2025, "country": "de"})
+
+    url = "https://example.bookamat.com/de/2025/buchung/6500/editieren/"
+    assert [b["web_url"] for b in structured(listed)["data"]["bookings"]] == [url]
+    assert structured(got)["data"]["booking"]["web_url"] == url
+
+
+@pytest.mark.anyio
+@pytest.mark.usefixtures("no_subdomain")
+async def test_booking_links_are_null_without_a_subdomain(
+    bookamate_mock_env: dict[str, str],
+) -> None:
+    async with Client(mcp) as client:
+        listed = await client.call_tool("list_bookings")
+        got = await client.call_tool("get_booking", {"id": 6782})
+
+    assert [b["web_url"] for b in structured(listed)["data"]["bookings"]] == [None, None]
+    assert structured(got)["data"]["booking"]["web_url"] is None
+
+
+@pytest.mark.anyio
 async def test_get_booking_of_an_unknown_id_is_a_tool_error(
     bookamate_mock_env: dict[str, str],
 ) -> None:
