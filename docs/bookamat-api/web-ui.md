@@ -26,8 +26,10 @@ Where the items of a resource are maintained. The client's `web_url()` points at
 | Bookings (`bookings`) | Buchungen | `buchungen/alle-monate/`; one month: `buchungen/<month>/` | `buchung/{id}/editieren/` |
 | Inventory attachments (`attachments_inventories`) | Anhänge (Anlagen) | `anlagen/anhaenge/` | not recorded |
 | Booking attachments (`attachments_bookings`) | Anhänge (Buchungen) | `buchungen/anhaenge/alle-monate/`; one month: `buchungen/anhaenge/<month>/`; of deleted bookings: `buchungen/anhaenge/geloeschte-buchungen/` | not recorded |
-| Open bookings (`bookings`) | Offene Buchungen | `buchungen/offene-buchungen/` | not recorded |
-| Deleted bookings (`bookings`) | Gelöschte Buchungen | `buchungen/geloeschte-buchungen/` | not recorded |
+| Open bookings (`bookings`) | Offene Buchungen | `buchungen/offene-buchungen/` | as bookings |
+| Deleted bookings (`bookings`) | Gelöschte Buchungen | `buchungen/geloeschte-buchungen/` | as bookings |
+
+Booked, open, deleted and imported bookings share one item page, `buchung/{id}/editieren/`: seen by the maintainer in the web UI on 2027-01-01, for an Austrian Account. An imported booking opens there too, although the API can't change it (`bookings.md`, "Imported bookings can't be changed"). The web UI lists the bookings of one import under `buchungsabfrage/ergebnis/?import=<import>&import_status=4`, seen the same day; no field of a booking gives the import's number (`bookings.txt`, "Felder"; `live/latest/bookings/reads.json`).
 
 Accounts (`/user/accounts/`) have no page recorded outside `<country>/<year>/`.
 

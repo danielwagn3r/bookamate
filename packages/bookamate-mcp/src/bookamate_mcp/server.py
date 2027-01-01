@@ -110,6 +110,8 @@ configuration. They can't create, change or delete anything.
 - Filters take ids, not names. Find the id of a tag, cost centre, bank account or cost
   account with `lookup_configuration` first, for the same `year` and `country`: ids can
   differ between packages.
+- When you mention a booking, link it with its `web_url`, unless that is `null`: it opens
+  the booking in bookamat's web UI. Don't make up such addresses yourself.
 - For tax figures, use the report tools instead of adding up bookings: bookamat
   calculates them by the form's rules.
 - Packages, settings and other configuration are cached for up to 15 minutes. If the user
@@ -215,10 +217,27 @@ class PageContext(AccountContext, PagingContext):
     """The package (Account) the tool worked on, and where the page lies in the list."""
 
 
+# Ours, not bookamat's: the client's models stay plain data without links (ADR 0013).
+WebUrl = Annotated[
+    str | None,
+    Field(
+        description="The address of its page in bookamat's web UI, to link it for the user;"
+        " `null` if the server has no subdomain configured."
+    ),
+]
+"""The ``web_url`` field of an item that has a page in the web UI."""
+
+
+class LinkedBooking(Booking):
+    """A taxable income or expense (Buchung), of any status, with a link to its page."""
+
+    web_url: WebUrl
+
+
 class BookingsData(TypedDict):
     """One page of bookings."""
 
-    bookings: list[Booking]
+    bookings: list[LinkedBooking]
 
 
 class BookingsResult(TypedDict):
@@ -231,7 +250,7 @@ class BookingsResult(TypedDict):
 class BookingData(TypedDict):
     """One booking."""
 
-    booking: Booking
+    booking: LinkedBooking
 
 
 class BookingResult(TypedDict):
@@ -432,6 +451,14 @@ async def resolved_package(
     return client.account(account.country_code, account.year), context
 
 
+def linked(
+    item: Booking, context: AccountContext, item_web_url: Callable[[int], str]
+) -> dict[str, Any]:
+    """``item`` as JSON-compatible data, with its ``web_url``: ``None`` without a Subdomain."""
+    web_url = item_web_url(item.id) if context["subdomain"] is not None else None
+    return {**item.model_dump(mode="json"), "web_url": web_url}
+
+
 @dataclass(frozen=True)
 class WithContent:
     """A structured result and content blocks to send after its JSON text."""
@@ -589,7 +616,11 @@ async def list_bookings(
         found = await lists[kind](ordering=ordering, limit=limit, page=page, **(filters or {}))
         return {
             "context": {**context, **page_context(found)},
-            "data": {"bookings": [booking.model_dump(mode="json") for booking in found.results]},
+            "data": {
+                "bookings": [
+                    linked(booking, context, bookings.item_web_url) for booking in found.results
+                ]
+            },
         }
 
     return await run(ctx, build)
@@ -616,7 +647,10 @@ async def get_booking(
     async def build(client: AsyncClient) -> dict[str, Any]:
         package, context = await resolved_package(ctx, client, year, country)
         booking = await package.bookings.get(id)
-        return {"context": context, "data": {"booking": booking.model_dump(mode="json")}}
+        return {
+            "context": context,
+            "data": {"booking": linked(booking, context, package.bookings.item_web_url)},
+        }
 
     return await run(ctx, build)
 
