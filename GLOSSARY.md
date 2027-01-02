@@ -38,6 +38,10 @@ _Avoid_: setting (that is the Grundeinstellung)
 **Predefined account**:
 A cost or purchase tax account bookamat offers in a package, under `/configuration/`, whether the user activated it or not (vordefiniertes Steuerkonto, Umsatzsteuerkonto). Activating one makes a Preference with its own id.
 
+**Imported booking**:
+A booking bookamat made from one line of an import, such as a bank statement, and nobody has booked yet (importierte Buchung, status `"4"`). One bank statement gives many, each with its own id.
+_Avoid_: import (that is the whole bank statement), import row
+
 **Report**:
 A tax return bookamat calculates from an Account's bookings: UVA (Umsatzsteuervoranmeldung), U1 (Umsatzsteuererklärung), ZM (Zusammenfassende Meldung) or E1a (Einkommensteuererklärung).
 
